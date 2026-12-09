@@ -21,19 +21,10 @@ import {
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
-import { getPurchases, type Purchase } from "@/lib/api";
+import { getPurchases } from "@/lib/api";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
-
-function purchaseTotal(purchase: Purchase): number {
-  return (
-    purchase.items.reduce(
-      (total, item) => total + item.quantity * Number(item.unitCost),
-      0,
-    ) + Number(purchase.deliveryCost ?? 0)
-  );
-}
 
 export default function PurchasesPage() {
   const t = useTranslations("purchases");
@@ -104,6 +95,7 @@ export default function PurchasesPage() {
           <div className="space-y-1">
             <CardTitle className="text-base font-semibold">{t("listTitle")}</CardTitle>
             <CardDescription>{t("listDescription")}</CardDescription>
+            <CardDescription>{t("totalUnavailable")}</CardDescription>
           </div>
           <label className="relative w-full sm:max-w-xs">
             <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -215,11 +207,10 @@ export default function PurchasesPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                      <TableHead>{t("number")}</TableHead>
                       <TableHead>{t("supplier")}</TableHead>
                       <TableHead>{t("date")}</TableHead>
                       <TableHead>{t("items")}</TableHead>
-                      <TableHead>{t("total")}</TableHead>
+                      <TableHead>{t("deliveryCost")}</TableHead>
                       <TableHead>{t("invoice")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -231,10 +222,9 @@ export default function PurchasesPage() {
                             href={`/purchases/${purchase.id}`}
                             className="font-medium text-primary hover:underline"
                           >
-                            #{purchase.id}
+                            {purchase.supplierName}
                           </Link>
                         </TableCell>
-                        <TableCell>{purchase.supplierName}</TableCell>
                         <TableCell>
                           {new Intl.DateTimeFormat(locale, {
                             dateStyle: "medium",
@@ -242,8 +232,10 @@ export default function PurchasesPage() {
                           }).format(new Date(purchase.purchaseDate))}
                         </TableCell>
                         <TableCell>{formatNumber(purchase.items.length, locale as "en" | "ar")}</TableCell>
-                        <TableCell className="font-semibold tabular-nums">
-                          {formatCurrency(purchaseTotal(purchase), locale as "en" | "ar")}
+                        <TableCell className="tabular-nums">
+                          {purchase.deliveryCost === undefined
+                            ? "—"
+                            : formatCurrency(Number(purchase.deliveryCost), locale as "en" | "ar")}
                         </TableCell>
                         <TableCell>
                           {purchase.invoice ? (
@@ -273,7 +265,7 @@ export default function PurchasesPage() {
                           href={`/purchases/${purchase.id}`}
                           className="font-semibold text-primary hover:underline"
                         >
-                          #{purchase.id} · {purchase.supplierName}
+                          {purchase.supplierName}
                         </Link>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {new Intl.DateTimeFormat(locale, {
@@ -282,9 +274,12 @@ export default function PurchasesPage() {
                           }).format(new Date(purchase.purchaseDate))}
                         </p>
                       </div>
-                      <span className="font-semibold tabular-nums">
-                        {formatCurrency(purchaseTotal(purchase), locale as "en" | "ar")}
-                      </span>
+                      {purchase.deliveryCost !== undefined && (
+                        <span className="text-sm font-medium tabular-nums">
+                          {t("deliveryCost")}:{" "}
+                          {formatCurrency(Number(purchase.deliveryCost), locale as "en" | "ar")}
+                        </span>
+                      )}
                     </div>
                     <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm">
                       <span className="text-muted-foreground">

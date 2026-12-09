@@ -303,7 +303,7 @@ export default function OrdersPage() {
                       <TableHead>{ti("phone")}</TableHead>
                       <TableHead>{ti("status")}</TableHead>
                       <TableHead>{ti("payment")}</TableHead>
-                      <TableHead>{ti("adId")}</TableHead>
+                      <TableHead>{ti("adRecord")}</TableHead>
                       <TableHead>{ti("createdAt")}</TableHead>
                       <TableHead className="text-end">{ti("actions")}</TableHead>
                     </TableRow>
@@ -351,12 +351,17 @@ export default function OrdersPage() {
                         </TableCell>
                         <TableCell>
                           {order.adId ? (
-                            <Link
-                              href={`/advertising/${order.adId}`}
-                              className="hover:underline"
-                            >
-                              #{order.adId}
-                            </Link>
+                            <div>
+                              <Link
+                                href={`/advertising/${order.adId}`}
+                                className="hover:underline"
+                              >
+                                {ti("adRecord")}
+                              </Link>
+                              <p className="text-xs text-muted-foreground">
+                                {ti("adDetailsTitle", { id: formatNumber(order.adId, appLocale) })}
+                              </p>
+                            </div>
                           ) : "—"}
                         </TableCell>
                         <TableCell>
@@ -416,9 +421,12 @@ export default function OrdersPage() {
                           {order.isPaymentReceived ? ti("received") : ti("notReceived")}
                         </span>
                         {order.adId ? (
-                          <Link href={`/advertising/${order.adId}`} className="hover:underline">
-                            #{order.adId}
-                          </Link>
+                          <div className="text-end">
+                            <Link href={`/advertising/${order.adId}`} className="hover:underline">
+                              {ti("adRecord")}
+                            </Link>
+                            <p>#{formatNumber(order.adId, appLocale)}</p>
+                          </div>
                         ) : (
                           <span>—</span>
                         )}

@@ -187,7 +187,7 @@ export default function NewOrderPage() {
                 <option value="">{ti("noLinkedAd")}</option>
                 {adsQuery.data?.map((ad) => (
                   <option key={ad.id} value={ad.id}>
-                    #{ad.id}
+                    {ad.externalAdId || ti("adDetailsTitle", { id: ad.id })}
                   </option>
                 ))}
               </select>

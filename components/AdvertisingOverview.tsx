@@ -8,6 +8,7 @@ import {
   Megaphone,
   RefreshCw,
   Search,
+  ShoppingBag,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
@@ -49,7 +50,7 @@ import {
   type ReportMetric,
   type ReportRange,
 } from "@/lib/api";
-import { formatCurrency, formatNumber, formatPercent, type AppLocale } from "@/lib/format";
+import { formatCurrency, formatNumber, type AppLocale } from "@/lib/format";
 import { useAppToast } from "@/lib/toast";
 
 const RANGE_OPTIONS: ReportRange[] = [
@@ -64,7 +65,7 @@ const RANGE_OPTIONS: ReportRange[] = [
 ];
 
 type JsonRecord = Record<string, JsonValue>;
-type SortKey = "spend" | "revenue" | "netProfit";
+type SortKey = "spend" | "costPerDelivered" | "netProfit";
 
 type AdRow = {
   id: number;
@@ -140,30 +141,26 @@ function displayMetric(
   return currency ? formatCurrency(numeric, locale) : formatNumber(numeric, locale);
 }
 
-function MetricTile({
-  label,
-  value,
-  tone = "default",
-}: {
-  label: string;
-  value: string;
-  tone?: "default" | "success" | "warning" | "destructive";
-}) {
-  const toneClass = {
-    default: "text-foreground",
-    success: "text-success",
-    warning: "text-warning",
-    destructive: "text-destructive",
-  }[tone];
-
-  return (
-    <div className="min-w-0 rounded-lg border bg-card p-4">
-      <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1.5 truncate text-lg font-semibold tabular-nums ${toneClass}`}>
-        {value}
-      </p>
-    </div>
+function adSpend(row: AdRow): number | undefined {
+  return metricNumber(
+    readMetric(row.performance, "windsorAdvertisingSpend") ??
+      readMetric(row.performance, "advertisingSpend"),
   );
+}
+
+function deliveredOrderCount(row: AdRow): number | undefined {
+  return metricNumber(
+    readMetric(row.performance, "deliveredOrders") ??
+      readMetric(row.performance, "deliveredOrdersCount"),
+  );
+}
+
+function costPerDeliveredOrder(row: AdRow): number | undefined {
+  const spend = adSpend(row);
+  const deliveredOrders = deliveredOrderCount(row);
+  return spend !== undefined && deliveredOrders !== undefined && deliveredOrders > 0
+    ? spend / deliveredOrders
+    : undefined;
 }
 
 export default function AdvertisingOverview() {
@@ -230,18 +227,20 @@ export default function AdvertisingOverview() {
     const filtered = adRows.filter((row) =>
       `${row.id} ${row.externalAdId ?? ""}`.toLocaleLowerCase().includes(query),
     );
-    const sortField =
+    const valueForRow = (row: AdRow) =>
       sortKey === "spend"
-        ? "advertisingSpend"
-        : sortKey === "revenue"
-          ? "productRevenue"
-          : "netProfitAfterAdvertising";
+        ? adSpend(row)
+        : sortKey === "costPerDelivered"
+          ? costPerDeliveredOrder(row)
+          : metricNumber(readMetric(row.performance, "netProfitAfterAdvertising"));
     return filtered.sort((left, right) => {
-      const leftValue = metricNumber(readMetric(left.performance, sortField));
-      const rightValue = metricNumber(readMetric(right.performance, sortField));
+      const leftValue = valueForRow(left);
+      const rightValue = valueForRow(right);
       if (leftValue === undefined) return rightValue === undefined ? 0 : 1;
       if (rightValue === undefined) return -1;
-      return rightValue - leftValue;
+      return sortKey === "costPerDelivered"
+        ? leftValue - rightValue
+        : rightValue - leftValue;
     });
   }, [adRows, search, sortKey]);
 
@@ -250,7 +249,13 @@ export default function AdvertisingOverview() {
     displayMetric(value, locale, true);
   const count = (value: number | null | undefined) =>
     displayMetric(value, locale);
+  const totalSpend = metricNumber(summary?.advertisingSpend);
+  const deliveredOrders = metricNumber(summary?.deliveredOrders);
   const summaryNetProfit = metricNumber(summary?.netProfitAfterAdvertising);
+  const summaryCostPerDeliveredOrder =
+    totalSpend !== undefined && deliveredOrders !== undefined && deliveredOrders > 0
+      ? formatCurrency(totalSpend / deliveredOrders, locale)
+      : "—";
   const chartData = (dailyQuery.data ?? []).map((item) => ({
     date: item.date,
     spend: metricNumber(item.windsorAdvertisingSpend) ?? null,
@@ -271,12 +276,27 @@ export default function AdvertisingOverview() {
 
   const primaryMetrics = [
     {
+      label: ti("advertisingSpend"),
+      value: money(summary?.advertisingSpend),
+      icon: DollarSign,
+      tone: "warning",
+    },
+    {
+      label: ti("deliveredOrders"),
+      value: count(summary?.deliveredOrders),
+      icon: ShoppingBag,
+      tone: "success",
+    },
+    {
+      label: ti("spendPerDeliveredOrder"),
+      value: summaryCostPerDeliveredOrder,
+      icon: DollarSign,
+      tone: "default",
+    },
+    {
       label: ti("netProfitAfterAdvertising"),
       value: money(summary?.netProfitAfterAdvertising),
-      icon:
-        summaryNetProfit !== undefined && summaryNetProfit < 0
-          ? TrendingDown
-          : TrendingUp,
+      icon: summaryNetProfit !== undefined && summaryNetProfit < 0 ? TrendingDown : TrendingUp,
       tone:
         summaryNetProfit === undefined
           ? "default"
@@ -284,47 +304,18 @@ export default function AdvertisingOverview() {
             ? "destructive"
             : "success",
     },
-    {
-      label: ti("profitBeforeAdvertising"),
-      value: money(summary?.profitBeforeAdvertising),
-      icon: TrendingUp,
-      tone: "primary",
-    },
-    {
-      label: ti("advertisingSpend"),
-      value: money(summary?.advertisingSpend),
-      icon: DollarSign,
-      tone: "warning",
-    },
   ] as const;
-
-  const operationalMetrics = [
-    [ti("adCount"), count(summary?.adCount)],
-    [ti("linkedOrders"), count(summary?.linkedOrders)],
-    [ti("deliveredOrders"), count(summary?.deliveredOrders)],
-    [ti("cancelledOrders"), count(summary?.cancelledOrders)],
-    [ti("pendingOrders"), count(summary?.pendingOrders)],
-  ];
-  const financialMetrics = [
-    [ti("productRevenue"), money(summary?.productRevenue)],
-    [ti("productCost"), money(summary?.productCost)],
-    [ti("actualDeliveryCost"), money(summary?.actualDeliveryCost)],
-    [ti("deliveryCharged"), money(summary?.deliveryCharged)],
-    [ti("allocatedAdvertisingSpend"), money(summary?.allocatedAdvertisingSpend)],
-    [ti("unallocatedAdvertisingSpend"), money(summary?.unallocatedAdvertisingSpend)],
-  ];
 
   function metricCell(row: AdRow, key: string, currency = false) {
     return displayMetric(readMetric(row.performance, key), locale, currency);
   }
 
   function spendCell(row: AdRow) {
-    return displayMetric(
-      readMetric(row.performance, "advertisingSpend") ??
-        readMetric(row.performance, "windsorAdvertisingSpend"),
-      locale,
-      true,
-    );
+    return displayMetric(adSpend(row), locale, true);
+  }
+
+  function costPerDeliveredCell(row: AdRow) {
+    return displayMetric(costPerDeliveredOrder(row), locale, true);
   }
 
   return (
@@ -430,7 +421,7 @@ export default function AdvertisingOverview() {
                 <h2 id="ads-headline-metrics" className="sr-only">
                   {ti("headlineMetrics")}
                 </h2>
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {primaryMetrics.map((metric) => (
                     <StatCard
                       key={metric.label}
@@ -443,27 +434,6 @@ export default function AdvertisingOverview() {
                 </div>
               </section>
 
-              <section className="space-y-3" aria-labelledby="ads-order-metrics">
-                <h2 id="ads-order-metrics" className="text-sm font-semibold">
-                  {ti("orderPerformance")}
-                </h2>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  {operationalMetrics.map(([label, value]) => (
-                    <MetricTile key={label} label={label} value={value} />
-                  ))}
-                </div>
-              </section>
-
-              <section className="space-y-3" aria-labelledby="ads-financial-metrics">
-                <h2 id="ads-financial-metrics" className="text-sm font-semibold">
-                  {ti("financialPerformance")}
-                </h2>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {financialMetrics.map(([label, value]) => (
-                    <MetricTile key={label} label={label} value={value} />
-                  ))}
-                </div>
-              </section>
             </>
           )}
         </CardContent>
@@ -528,7 +498,9 @@ export default function AdvertisingOverview() {
               >
                 <option value="netProfit">{ti("sortByNetProfit")}</option>
                 <option value="spend">{ti("sortBySpend")}</option>
-                <option value="revenue">{ti("sortByRevenue")}</option>
+                <option value="costPerDelivered">
+                  {ti("sortByCostPerDelivered")}
+                </option>
               </select>
             </label>
           </div>
@@ -562,26 +534,16 @@ export default function AdvertisingOverview() {
                 <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                      <TableHead>{ti("adId")}</TableHead>
+                      <TableHead>{ti("adRecord")}</TableHead>
                       <TableHead>{ti("advertisingSpend")}</TableHead>
-                      <TableHead>{ti("spendCoverage")}</TableHead>
                       <TableHead>{ti("linkedOrders")}</TableHead>
                       <TableHead>{ti("deliveredOrders")}</TableHead>
-                      <TableHead>{ti("cancelledOrders")}</TableHead>
-                      <TableHead>{ti("pendingOrders")}</TableHead>
-                      <TableHead>{ti("productRevenue")}</TableHead>
-                      <TableHead>{ti("productCost")}</TableHead>
-                      <TableHead>{ti("actualDeliveryCost")}</TableHead>
-                      <TableHead>{ti("deliveryCharged")}</TableHead>
-                      <TableHead>{ti("profitBeforeAdvertising")}</TableHead>
+                      <TableHead>{ti("spendPerDeliveredOrder")}</TableHead>
                       <TableHead>{ti("netProfitAfterAdvertising")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {visibleRows.map((row) => {
-                      const coverage = metricNumber(
-                        readMetric(row.performance, "advertisingSpendCoverage"),
-                      );
                       const netProfit = metricNumber(
                         readMetric(row.performance, "netProfitAfterAdvertising"),
                       );
@@ -592,40 +554,16 @@ export default function AdvertisingOverview() {
                               href={`/advertising/${row.id}`}
                               className="font-medium text-primary hover:underline"
                             >
-                              #{formatNumber(row.id, locale)}
+                              {row.externalAdId || ti("adRecord")}
                             </Link>
-                            {row.externalAdId && (
-                              <p className="text-xs text-muted-foreground">
-                                {row.externalAdId}
-                              </p>
-                            )}
+                            <p className="text-xs text-muted-foreground">
+                              {ti("adDetailsTitle", { id: formatNumber(row.id, locale) })}
+                            </p>
                           </TableCell>
                           <TableCell>{spendCell(row)}</TableCell>
-                          <TableCell>
-                            {coverage === undefined ? "—" : formatPercent(coverage, locale)}
-                          </TableCell>
                           <TableCell>{metricCell(row, "linkedOrders")}</TableCell>
-                          <TableCell>
-                            {metricCell(row, "deliveredOrders") !== "—"
-                              ? metricCell(row, "deliveredOrders")
-                              : metricCell(row, "deliveredOrdersCount")}
-                          </TableCell>
-                          <TableCell>{metricCell(row, "cancelledOrders")}</TableCell>
-                          <TableCell>{metricCell(row, "pendingOrders")}</TableCell>
-                          <TableCell>{metricCell(row, "productRevenue", true)}</TableCell>
-                          <TableCell>{metricCell(row, "productCost", true)}</TableCell>
-                          <TableCell>{metricCell(row, "actualDeliveryCost", true)}</TableCell>
-                          <TableCell>{metricCell(row, "deliveryCharged", true)}</TableCell>
-                          <TableCell
-                            className={
-                              metricNumber(readMetric(row.performance, "profitBeforeAdvertising")) !== undefined &&
-                              Number(readMetric(row.performance, "profitBeforeAdvertising")) < 0
-                                ? "text-destructive"
-                                : "text-success"
-                            }
-                          >
-                            {metricCell(row, "profitBeforeAdvertising", true)}
-                          </TableCell>
+                          <TableCell>{displayMetric(deliveredOrderCount(row), locale)}</TableCell>
+                          <TableCell>{costPerDeliveredCell(row)}</TableCell>
                           <TableCell
                             className={
                               netProfit === undefined
@@ -657,13 +595,11 @@ export default function AdvertisingOverview() {
                               href={`/advertising/${row.id}`}
                               className="font-semibold text-primary hover:underline"
                             >
-                              #{formatNumber(row.id, locale)}
+                              {row.externalAdId || ti("adRecord")}
                             </Link>
-                            {row.externalAdId && (
-                              <p className="text-xs text-muted-foreground">
-                                {row.externalAdId}
-                              </p>
-                            )}
+                            <p className="text-xs text-muted-foreground">
+                              {ti("adDetailsTitle", { id: formatNumber(row.id, locale) })}
+                            </p>
                           </div>
                           <span
                             className={
@@ -683,16 +619,20 @@ export default function AdvertisingOverview() {
                             <p className="mt-1 font-medium tabular-nums">{spendCell(row)}</p>
                           </div>
                           <div>
+                            <p className="text-xs text-muted-foreground">{ti("linkedOrders")}</p>
+                            <p className="mt-1 font-medium tabular-nums">{metricCell(row, "linkedOrders")}</p>
+                          </div>
+                          <div>
                             <p className="text-xs text-muted-foreground">{ti("deliveredOrders")}</p>
-                            <p className="mt-1 font-medium tabular-nums">{metricCell(row, "deliveredOrders")}</p>
+                            <p className="mt-1 font-medium tabular-nums">
+                              {displayMetric(deliveredOrderCount(row), locale)}
+                            </p>
                           </div>
                           <div>
-                            <p className="text-xs text-muted-foreground">{ti("productRevenue")}</p>
-                            <p className="mt-1 font-medium tabular-nums">{metricCell(row, "productRevenue", true)}</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-muted-foreground">{ti("profitBeforeAdvertising")}</p>
-                            <p className="mt-1 font-medium tabular-nums">{metricCell(row, "profitBeforeAdvertising", true)}</p>
+                            <p className="text-xs text-muted-foreground">{ti("spendPerDeliveredOrder")}</p>
+                            <p className="mt-1 font-medium tabular-nums">
+                              {costPerDeliveredCell(row)}
+                            </p>
                           </div>
                         </div>
                       </CardContent>

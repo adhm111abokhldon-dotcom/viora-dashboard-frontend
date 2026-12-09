@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { DollarSign, Package, ReceiptText, Trash2, Truck } from "lucide-react";
+import { Package, ReceiptText, Trash2, Truck } from "lucide-react";
 import { useParams } from "next/navigation";
 
 import { Link, useRouter } from "@/i18n/navigation";
@@ -17,7 +17,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
@@ -25,19 +31,9 @@ import StatCard from "@/components/StatCard";
 import {
   deletePurchase,
   getPurchase,
-  type Purchase,
 } from "@/lib/api";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { useAppToast } from "@/lib/toast";
-
-function purchaseTotal(purchase: Purchase): number {
-  return (
-    purchase.items.reduce(
-      (total, item) => total + item.quantity * Number(item.unitCost),
-      0,
-    ) + Number(purchase.deliveryCost ?? 0)
-  );
-}
 
 export default function PurchaseDetailPage() {
   const t = useTranslations("purchases");
@@ -93,7 +89,7 @@ export default function PurchaseDetailPage() {
   return (
     <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
-        title={`${t("detailTitle")} #${purchase.id}`}
+        title={t("detailTitle")}
         description={purchase.supplierName}
         actions={
           <>
@@ -117,13 +113,7 @@ export default function PurchaseDetailPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard
-          label={t("total")}
-          value={formatCurrency(purchaseTotal(purchase), locale as "en" | "ar")}
-          icon={DollarSign}
-          tone="primary"
-        />
+      <div className="grid gap-4 sm:grid-cols-2">
         <StatCard
           label={t("itemsTitle")}
           value={formatNumber(purchase.items.length, locale as "en" | "ar")}
@@ -185,6 +175,7 @@ export default function PurchaseDetailPage() {
       <Card className="shadow-none">
         <CardHeader className="border-b">
           <CardTitle className="text-base font-semibold">{t("itemsTitle")}</CardTitle>
+          <CardDescription>{t("totalUnavailable")}</CardDescription>
         </CardHeader>
         <CardContent>
           {purchase.items.length ? (
@@ -192,13 +183,12 @@ export default function PurchaseDetailPage() {
               {purchase.items.map((item, index) => (
                 <div
                   key={item.id ?? `${item.productId}-${index}`}
-                  className="grid gap-2 py-4 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]"
+                  className="grid gap-2 py-4 sm:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]"
                 >
                   <div className="flex items-center gap-2">
                     <ReceiptText className="size-4 text-muted-foreground" />
                     <span className="font-medium">
-                      {item.product?.name ??
-                        `${t("productId")} ${item.productId}`}
+                      {item.product?.name ?? t("productNameUnavailable")}
                     </span>
                   </div>
                   <div className="text-sm text-muted-foreground">
@@ -207,10 +197,6 @@ export default function PurchaseDetailPage() {
                   <div className="text-sm text-muted-foreground">
                     {t("unitCost")}:{" "}
                     {formatCurrency(Number(item.unitCost), locale as "en" | "ar")}
-                  </div>
-                  <div className="text-sm font-medium tabular-nums">
-                    {t("lineTotal")}:{" "}
-                    {formatCurrency(item.quantity * Number(item.unitCost), locale as "en" | "ar")}
                   </div>
                 </div>
               ))}

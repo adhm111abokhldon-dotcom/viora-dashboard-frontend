@@ -27,7 +27,6 @@ import { getProducts, type Product } from "@/lib/api";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
 const PAGE_SIZE = 10;
-const LOW_STOCK_THRESHOLD = 10;
 const EMPTY_PRODUCTS: Product[] = [];
 
 export default function ProductsPage() {
@@ -75,8 +74,8 @@ export default function ProductsPage() {
     page * PAGE_SIZE,
   );
   const totalStock = products.reduce((sum, product) => sum + product.stockQuantity, 0);
-  const lowOrOutOfStock = products.filter(
-    (product) => product.stockQuantity <= LOW_STOCK_THRESHOLD,
+  const outOfStockCount = products.filter(
+    (product) => product.stockQuantity <= 0,
   ).length;
 
   return (
@@ -107,11 +106,10 @@ export default function ProductsPage() {
             tone="success"
           />
           <StatCard
-            label={t("lowOutOfStock")}
-            value={formatNumber(lowOrOutOfStock, locale)}
-            hint={t("outOfStock")}
+            label={t("outOfStock")}
+            value={formatNumber(outOfStockCount, locale)}
             icon={AlertTriangle}
-            tone={lowOrOutOfStock > 0 ? "warning" : "default"}
+            tone={outOfStockCount > 0 ? "warning" : "default"}
           />
         </div>
       )}
@@ -175,11 +173,9 @@ export default function ProductsPage() {
                 <TableBody>
                   {visibleProducts.map((product) => {
                     const stockTone =
-                      product.stockQuantity === 0
+                      product.stockQuantity <= 0
                         ? "destructive"
-                        : product.stockQuantity <= LOW_STOCK_THRESHOLD
-                          ? "secondary"
-                          : "outline";
+                        : "outline";
                     return (
                       <TableRow key={product.id}>
                         <TableCell>
@@ -203,7 +199,7 @@ export default function ProductsPage() {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell>{product.productNumber ?? product.id}</TableCell>
+                        <TableCell>{product.productNumber ?? "—"}</TableCell>
                         <TableCell>{product.brand || "—"}</TableCell>
                         <TableCell>{formatCurrency(Number(product.defaultSalePrice), locale)}</TableCell>
                         <TableCell>{formatCurrency(Number(product.costPrice), locale)}</TableCell>

@@ -216,10 +216,14 @@ export default function EditOrderPage() {
                   {ti("noLinkedAd")}
                 </option>
                 {currentOrder.adId && !adsQuery.data?.some((ad) => ad.id === currentOrder.adId) && (
-                  <option value={currentOrder.adId}>#{currentOrder.adId}</option>
+                  <option value={currentOrder.adId}>
+                    {ti("adDetailsTitle", { id: currentOrder.adId })}
+                  </option>
                 )}
                 {adsQuery.data?.map((ad) => (
-                  <option key={ad.id} value={ad.id}>#{ad.id}</option>
+                  <option key={ad.id} value={ad.id}>
+                    {ad.externalAdId || ti("adDetailsTitle", { id: ad.id })}
+                  </option>
                 ))}
               </select>
             </label>

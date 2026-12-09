@@ -93,14 +93,19 @@ export default function OrderDetailPage() {
             value={order.isPaymentReceived ? ti("received") : ti("notReceived")}
           />
           <div className="space-y-1">
-            <p className="text-sm text-muted-foreground">{ti("adId")}</p>
+            <p className="text-sm text-muted-foreground">{ti("adRecord")}</p>
             {order.adId ? (
-              <Link
-                href={`/advertising/${order.adId}`}
-                className="font-medium text-primary hover:underline"
-              >
-                #{order.adId}
-              </Link>
+              <div>
+                <Link
+                  href={`/advertising/${order.adId}`}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {ti("adRecord")}
+                </Link>
+                <p className="text-xs text-muted-foreground">
+                  {ti("adDetailsTitle", { id: numberFormat(order.adId) })}
+                </p>
+              </div>
             ) : (
               <p className="font-medium">—</p>
             )}
@@ -144,7 +149,7 @@ export default function OrderDetailPage() {
               className="grid gap-3 rounded-md border p-4 sm:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]"
             >
               <div className="font-medium">
-                {item.product?.name ?? `${ti("productId")} ${item.productId}`}
+                {item.product?.name ?? ti("productNameUnavailable")}
               </div>
               <Detail label={ti("quantity")} value={numberFormat(item.quantity)} />
               <Detail

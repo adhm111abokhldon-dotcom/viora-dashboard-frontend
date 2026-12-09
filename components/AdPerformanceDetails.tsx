@@ -317,8 +317,8 @@ export default function AdPerformanceDetails() {
   return (
     <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
-        title={ti("adDetailsTitle", { id })}
-        description={adQuery.data.externalAdId ?? ""}
+        title={adQuery.data.externalAdId || ti("adRecord")}
+        description={ti("adDetailsTitle", { id })}
         actions={
           <Button variant="outline" render={<Link href="/advertising" />}>
             {ti("backToAdvertising")}
