@@ -48,7 +48,7 @@ export default function AddPurchasePage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
         title={t("addTitle")}
         description={t("addDescription")}

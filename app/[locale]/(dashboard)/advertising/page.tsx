@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { DollarSign, RefreshCw, ShoppingBag, TrendingUp } from "lucide-react";
 
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
@@ -16,15 +16,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import JsonDataView from "@/components/JsonDataView";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import ReportDataTable from "@/components/ReportDataTable";
+import StatCard from "@/components/StatCard";
 import PageHeader from "@/components/PageHeader";
 import {
   getAds,
   getAdvertisingPerformanceList,
   syncAds,
+  type ReportMetric,
   type ReportRange,
 } from "@/lib/api";
+import { formatCurrency, formatNumber } from "@/lib/format";
 import { useAppToast } from "@/lib/toast";
 
 const PERFORMANCE_RANGES: ReportRange[] = [
@@ -82,9 +85,17 @@ export default function AdvertisingPage() {
 
   const numberFormat = (value: number | string | null | undefined) =>
     formatMetric(value, locale);
+  const moneyFormat = (value: ReportMetric | null | undefined) => {
+    const numeric = value === undefined || value === null || value === ""
+      ? Number.NaN
+      : Number(value);
+    return Number.isFinite(numeric)
+      ? formatCurrency(numeric, locale as "en" | "ar")
+      : "—";
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
         title={ti("adsTitle")}
         description={ti("adsDescription")}
@@ -96,9 +107,10 @@ export default function AdvertisingPage() {
         }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{ti("adsList")}</CardTitle>
+      <Card className="shadow-none">
+        <CardHeader className="border-b">
+          <CardTitle className="text-base font-semibold">{ti("adsList")}</CardTitle>
+          <CardDescription>{ti("adsDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           {adsQuery.isPending ? (
@@ -144,9 +156,9 @@ export default function AdvertisingPage() {
                           </div>
                         )}
                       </td>
-                      <td className="p-3">{numberFormat(ad.totalSpend)}</td>
+                      <td className="p-3">{moneyFormat(ad.totalSpend)}</td>
                       <td className="p-3">
-                        {numberFormat(ad.windsorAdvertisingSpend)}
+                        {moneyFormat(ad.windsorAdvertisingSpend)}
                       </td>
                       <td className="p-3">
                         {numberFormat(ad.advertisingSpendCoverage)}
@@ -154,8 +166,8 @@ export default function AdvertisingPage() {
                       <td className="p-3">
                         {numberFormat(ad.deliveredOrdersCount)}
                       </td>
-                      <td className="p-3">{numberFormat(ad.ordersProfit)}</td>
-                      <td className="p-3">{numberFormat(ad.netProfit)}</td>
+                      <td className="p-3">{moneyFormat(ad.ordersProfit)}</td>
+                      <td className="p-3">{moneyFormat(ad.netProfit)}</td>
                       <td className="p-3 text-end">
                         <Button
                           size="sm"
@@ -174,10 +186,10 @@ export default function AdvertisingPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="shadow-none">
+        <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle>{ti("performanceTitle")}</CardTitle>
+            <CardTitle className="text-base font-semibold">{ti("performanceTitle")}</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               {ti("performanceDescription")}
             </p>
@@ -197,18 +209,61 @@ export default function AdvertisingPage() {
             </select>
           </label>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-5 pt-5">
           {performanceQuery.isPending ? (
-            <div className="h-40 animate-pulse rounded-md bg-muted" />
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={index} className="h-24 animate-pulse rounded-lg border bg-card" />
+              ))}
+            </div>
           ) : performanceQuery.isError ? (
             <p role="alert" className="text-sm text-destructive">
               {te("fetchInsights")}
             </p>
           ) : (
-            <JsonDataView
-              value={performanceQuery.data}
-              emptyLabel={ti("notAvailable")}
-            />
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <StatCard
+                  label={ti("deliveredOrders")}
+                  value={formatNumber(performanceQuery.data.summary.deliveredOrders, locale as "en" | "ar")}
+                  hint={`${formatNumber(performanceQuery.data.summary.linkedOrders, locale as "en" | "ar")} ${ti("linkedOrders").toLowerCase()}`}
+                  icon={ShoppingBag}
+                  tone="primary"
+                />
+                <StatCard
+                  label={ti("productRevenue")}
+                  value={moneyFormat(performanceQuery.data.summary.productRevenue)}
+                  icon={DollarSign}
+                  tone="primary"
+                />
+                <StatCard
+                  label={ti("profitBeforeAdvertising")}
+                  value={moneyFormat(performanceQuery.data.summary.profitBeforeAdvertising)}
+                  icon={TrendingUp}
+                  tone="success"
+                />
+                <StatCard
+                  label={ti("netProfit")}
+                  value={moneyFormat(performanceQuery.data.summary.netProfitAfterAdvertising)}
+                  hint={moneyFormat(performanceQuery.data.summary.advertisingSpend)}
+                  icon={TrendingUp}
+                  tone="success"
+                />
+              </div>
+              <Card className="border shadow-none">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-semibold">{ti("performanceRecords")}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ReportDataTable
+                    value={performanceQuery.data.data}
+                    emptyMessage={ti("noPerformanceRecords")}
+                    invalidMessage={te("fetchInsights")}
+                    locale={locale as "en" | "ar"}
+                  />
+                </CardContent>
+              </Card>
+            </>
           )}
         </CardContent>
       </Card>

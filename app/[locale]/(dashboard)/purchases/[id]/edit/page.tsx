@@ -96,7 +96,7 @@ export default function EditPurchasePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
         title={t("edit")}
         description={t("detailTitle")}

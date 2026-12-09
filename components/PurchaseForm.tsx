@@ -70,6 +70,7 @@ export default function PurchaseForm({
     String(initialPurchase?.deliveryCost ?? ""),
   );
   const [invoice, setInvoice] = useState<File>();
+  const [invoiceError, setInvoiceError] = useState(false);
   const [nextKey, setNextKey] = useState(
     (initialPurchase?.items.length ?? 0) + 1,
   );
@@ -123,11 +124,11 @@ export default function PurchaseForm({
 
   return (
     <form className="space-y-6" onSubmit={handleSubmit}>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("supplier")}</CardTitle>
+      <Card className="shadow-none">
+        <CardHeader className="border-b">
+          <CardTitle className="text-base font-semibold">{t("supplier")}</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
           <label className="space-y-2 text-sm font-medium">
             <span>{t("supplierName")}</span>
             <Input
@@ -173,24 +174,37 @@ export default function PurchaseForm({
               <Input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                onChange={(event) =>
-                  setInvoice(event.target.files?.[0] ?? undefined)
-                }
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  if (file && file.size > 5 * 1024 * 1024) {
+                    setInvoice(undefined);
+                    setInvoiceError(true);
+                    event.currentTarget.value = "";
+                    return;
+                  }
+                  setInvoice(file);
+                  setInvoiceError(false);
+                }}
                 disabled={isSubmitting}
               />
               <span className="block text-xs font-normal text-muted-foreground">
                 {t("invoiceHint")}
               </span>
+              {invoiceError && (
+                <span role="alert" className="block text-xs font-normal text-destructive">
+                  {t("invoiceTooLarge")}
+                </span>
+              )}
             </label>
           )}
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("itemsTitle")}</CardTitle>
+      <Card className="shadow-none">
+        <CardHeader className="border-b">
+          <CardTitle className="text-base font-semibold">{t("itemsTitle")}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-5 pt-5">
           {rows.map((row, index) => (
             <div
               key={row.key}

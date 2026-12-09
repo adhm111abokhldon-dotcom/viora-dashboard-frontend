@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ReceiptText, Search } from "lucide-react";
+import { Clock3, DollarSign, ReceiptText, Search, ShoppingBag } from "lucide-react";
 
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
@@ -22,20 +22,24 @@ import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import OrderActions from "@/components/OrderActions";
 import PageHeader from "@/components/PageHeader";
+import StatCard from "@/components/StatCard";
 import StatusBadge from "@/components/StatusBadge";
 import {
   cancelOrder,
   deliverOrder,
   getOrders,
+  getSummaryReport,
   type OrderFilters,
   type OrderStatus,
 } from "@/lib/api";
+import { formatCurrency, formatNumber } from "@/lib/format";
 import { useAppToast } from "@/lib/toast";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
 export default function OrdersPage() {
   const t = useTranslations("orders");
+  const tr = useTranslations("reports");
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
   const locale = useLocale();
@@ -112,7 +116,14 @@ export default function OrdersPage() {
   }
 
   const hasFilters = Boolean(searchText || status || from || to || adId || payment);
-  const numberFormat = new Intl.NumberFormat(locale);
+  const appLocale = locale as "en" | "ar";
+  const overviewQuery = useQuery({
+    queryKey: ["reports", "orders-overview"],
+    queryFn: () => getSummaryReport({ range: "max" }),
+  });
+  const netProfitValue = overviewQuery.data
+    ? Number(overviewQuery.data.summary.netProfitAfterAdvertising)
+    : Number.NaN;
 
   return (
     <div className="space-y-6">
@@ -125,8 +136,39 @@ export default function OrdersPage() {
           </Button>
         }
       />
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {overviewQuery.isSuccess && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label={t("totalOrders")}
+            value={formatNumber(overviewQuery.data.summary.totalOrders, appLocale)}
+            icon={ShoppingBag}
+            tone="primary"
+          />
+          <StatCard
+            label={t("pending")}
+            value={formatNumber(overviewQuery.data.summary.pendingOrders, appLocale)}
+            icon={Clock3}
+            tone="warning"
+          />
+          <StatCard
+            label={t("delivered")}
+            value={formatNumber(overviewQuery.data.summary.deliveredOrders, appLocale)}
+            icon={ReceiptText}
+            tone="success"
+          />
+          <StatCard
+            label={tr("netProfitAfterAds")}
+            value={Number.isFinite(netProfitValue) ? formatCurrency(netProfitValue, appLocale) : "—"}
+            icon={DollarSign}
+            tone={netProfitValue < 0 ? "destructive" : "success"}
+          />
+        </div>
+      )}
+      {overviewQuery.isError && (
+        <p role="alert" className="text-sm text-destructive">{te("fetchReports")}</p>
+      )}
+      <Card className="shadow-none">
+        <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <CardTitle>{t("allOrders")}</CardTitle>
             <p className="text-sm text-muted-foreground">
@@ -250,12 +292,14 @@ export default function OrdersPage() {
                   {te("orders")}
                 </p>
               )}
-              <div className="overflow-x-auto">
+              <div className="hidden overflow-x-auto md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>{ti("orderNumber")}</TableHead>
                       <TableHead>{t("tableCustomer")}</TableHead>
+                        <TableHead>{t("tableItems")}</TableHead>
+                        <TableHead>{t("tableTotal")}</TableHead>
                       <TableHead>{ti("phone")}</TableHead>
                       <TableHead>{ti("status")}</TableHead>
                       <TableHead>{ti("payment")}</TableHead>
@@ -279,6 +323,27 @@ export default function OrdersPage() {
                           </div>
                         </TableCell>
                         <TableCell>{order.customerName}</TableCell>
+                        <TableCell>
+                          <div className="font-medium">
+                            {formatNumber(order.items.reduce((sum, item) => sum + item.quantity, 0), appLocale)}
+                          </div>
+                          <div className="max-w-40 truncate text-xs text-muted-foreground">
+                            {order.items
+                              .map((item) => item.product?.name)
+                              .filter((name): name is string => Boolean(name))
+                              .slice(0, 2)
+                              .join(", ") || "—"}
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-semibold tabular-nums">
+                          {formatCurrency(
+                            order.items.reduce(
+                              (sum, item) => sum + item.quantity * Number(item.unitSalePrice),
+                              0,
+                            ) + Number(order.deliveryCharged),
+                            appLocale,
+                          )}
+                        </TableCell>
                         <TableCell>{order.phone}</TableCell>
                         <TableCell><StatusBadge status={order.status} /></TableCell>
                         <TableCell>
@@ -310,6 +375,58 @@ export default function OrdersPage() {
                   </TableBody>
                 </Table>
               </div>
+              <div className="space-y-3 md:hidden">
+                {query.data.data.map((order) => {
+                  const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
+                  const total =
+                    order.items.reduce(
+                      (sum, item) => sum + item.quantity * Number(item.unitSalePrice),
+                      0,
+                    ) + Number(order.deliveryCharged);
+                  return (
+                    <div key={order.id} className="rounded-lg border bg-card p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <Link href={`/orders/${order.id}`} className="font-semibold text-primary hover:underline">
+                            #{order.orderNumber}
+                          </Link>
+                          <p className="truncate text-sm">{order.customerName}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{order.phone}</p>
+                        </div>
+                        <OrderActions
+                          order={order}
+                          isUpdating={statusMutation.isPending}
+                          onDeliver={(id) => statusMutation.mutate({ id, action: "deliver" })}
+                          onCancel={(id) => statusMutation.mutate({ id, action: "cancel" })}
+                        />
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+                        <div>
+                          <p className="text-sm font-semibold tabular-nums">
+                            {formatCurrency(total, appLocale)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatNumber(quantity, appLocale)} · {new Date(order.createdAt).toLocaleDateString(locale)}
+                          </p>
+                        </div>
+                        <StatusBadge status={order.status} />
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                        <span>
+                          {order.isPaymentReceived ? ti("received") : ti("notReceived")}
+                        </span>
+                        {order.adId ? (
+                          <Link href={`/advertising/${order.adId}`} className="hover:underline">
+                            #{order.adId}
+                          </Link>
+                        ) : (
+                          <span>—</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
               <Pagination
                 currentPage={query.data.meta.page}
                 totalPages={Math.max(query.data.meta.totalPages, 1)}
@@ -320,7 +437,7 @@ export default function OrdersPage() {
                 isFetching={query.isFetching}
               />
               <p className="text-xs text-muted-foreground">
-                {ti("totalOrdersCount", { count: numberFormat.format(query.data.meta.total) })}
+                {ti("totalOrdersCount", { count: formatNumber(query.data.meta.total, appLocale) })}
               </p>
             </>
           )}

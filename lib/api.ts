@@ -426,7 +426,22 @@ export type AdsSyncResponse = {
 };
 
 export async function getAds(): Promise<Ad[]> {
-  return request<Ad[]>("/ads");
+  const payload = await request<unknown>("/ads");
+  const ads =
+    Array.isArray(payload)
+      ? payload
+      : typeof payload === "object" &&
+          payload !== null &&
+          "data" in payload &&
+          Array.isArray(payload.data)
+        ? payload.data
+        : undefined;
+
+  if (!ads) {
+    throw new ApiError("The API returned an invalid ads response.", 502);
+  }
+
+  return ads as Ad[];
 }
 
 export async function getAd(id: number): Promise<Ad> {
@@ -481,16 +496,112 @@ export type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue };
 
+export type ReportMetric = number | string;
+
+export type SummaryReportResponse = {
+  pending: number;
+  delivered: number;
+  cancelled: number;
+  total: number;
+  summary: {
+    totalOrders: number;
+    deliveredOrders: number;
+    pendingOrders: number;
+    cancelledOrders: number;
+    productRevenue: ReportMetric;
+    productCost: ReportMetric;
+    actualDeliveryCost: ReportMetric;
+    deliveryCharged: ReportMetric;
+    productProfit: ReportMetric;
+    profitBeforeAdvertising: ReportMetric;
+    advertisingSpend: ReportMetric;
+    allocatedAdvertisingSpend: ReportMetric;
+    unallocatedAdvertisingSpend: ReportMetric;
+    netProfitAfterAdvertising: ReportMetric;
+  };
+  dateBasis: string;
+  financials: {
+    productRevenue: ReportMetric;
+    productCost: ReportMetric;
+    actualDeliveryCost: ReportMetric;
+    deliveryCharged: ReportMetric;
+    profitBeforeAdvertising: ReportMetric;
+    advertisingSpend: ReportMetric;
+    netProfitAfterAdvertising: ReportMetric;
+  };
+  productCount: number;
+  preset?: string;
+  range?: string;
+};
+
+export type DeliveryReportResponse = {
+  deliveredOrders: number;
+  totalDeliveryCost: ReportMetric;
+  totalDeliveryCharged: ReportMetric;
+  deliveryRate: ReportMetric;
+  dateBasis: string;
+  preset?: string;
+  range?: string;
+};
+
+export type SalesByDayReportItem = {
+  date: string;
+  sales: ReportMetric;
+  productRevenue: ReportMetric;
+  deliveryCharged: ReportMetric;
+  productCost: ReportMetric;
+  deliveryCost: ReportMetric;
+  profitBeforeAdvertising: ReportMetric;
+  windsorAdvertisingSpend: ReportMetric;
+  advertisingSpend: ReportMetric;
+  netProfitAfterAdvertising: ReportMetric;
+  dateBasis?: string;
+  advertisingSpendDateBasis?: string;
+};
+
+export type ProductPerformanceReportResponse = {
+  byUnits: JsonValue[];
+  byRevenue: JsonValue[];
+  byProfit: JsonValue[];
+  advertisingSpendCoverage: string;
+  dateBasis: string;
+  preset: string;
+  range: string;
+};
+
+export type AdvertisingPerformanceSummary = {
+  adCount: number;
+  linkedOrders: number;
+  deliveredOrders: number;
+  cancelledOrders: number;
+  pendingOrders: number;
+  productRevenue: ReportMetric;
+  productCost: ReportMetric;
+  actualDeliveryCost: ReportMetric;
+  deliveryCharged: ReportMetric;
+  profitBeforeAdvertising: ReportMetric;
+  advertisingSpend: ReportMetric;
+  allocatedAdvertisingSpend: ReportMetric;
+  unallocatedAdvertisingSpend: ReportMetric;
+  netProfitAfterAdvertising: ReportMetric;
+};
+
+export type AdvertisingPerformanceListResponse = {
+  data: JsonValue[];
+  meta: PaginationMeta;
+  summary: AdvertisingPerformanceSummary;
+};
+
 export async function getSummaryReport(
   dateRange: DateRange = {},
-): Promise<JsonValue> {
-  return request<JsonValue>(`/reports${dateRangeQuery(dateRange)}`);
+): Promise<SummaryReportResponse> {
+  return request<SummaryReportResponse>(`/reports${dateRangeQuery(dateRange)}`);
 }
 
 export async function getDeliveryReport(
   dateRange: DateRange = {},
-): Promise<JsonValue> {
-  return request<JsonValue>(
+): Promise<DeliveryReportResponse> {
+  return request<DeliveryReportResponse>(
     `/reports/delivery-metrics${dateRangeQuery(dateRange)}`,
   );
 }
@@ -505,16 +616,16 @@ export async function getTopProductsReport(
 
 export async function getProductPerformanceReport(
   dateRange: DateRange = {},
-): Promise<JsonValue> {
-  return request<JsonValue>(
+): Promise<ProductPerformanceReportResponse> {
+  return request<ProductPerformanceReportResponse>(
     `/reports/product-performance${dateRangeQuery(dateRange)}`,
   );
 }
 
 export async function getSalesByDayReport(
   dateRange: DateRange = {},
-): Promise<JsonValue> {
-  return request<JsonValue>(
+): Promise<SalesByDayReportItem[]> {
+  return request<SalesByDayReportItem[]>(
     `/reports/sales-by-day${dateRangeQuery(dateRange)}`,
   );
 }
@@ -539,8 +650,8 @@ export async function getAdvertisingPerformance(
 
 export async function getAdvertisingPerformanceList(
   dateRange: DateRange = {},
-): Promise<JsonValue> {
-  return request<JsonValue>(
+): Promise<AdvertisingPerformanceListResponse> {
+  return request<AdvertisingPerformanceListResponse>(
     `/advertising-performance${dateRangeQuery(dateRange)}`,
   );
 }

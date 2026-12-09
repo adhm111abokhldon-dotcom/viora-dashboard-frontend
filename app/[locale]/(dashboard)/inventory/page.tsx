@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getInventory, getProducts } from "@/lib/api";
+import { formatNumber } from "@/lib/format";
 
 export default function InventoryPage() {
   const ti = useTranslations("integration");
@@ -43,16 +44,16 @@ export default function InventoryPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
         title={ti("inventoryTitle")}
         description={ti("inventoryDescription")}
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>{ti("inventoryReadOnlyTitle")}</CardTitle>
+      <Card className="shadow-none">
+        <CardHeader className="border-b">
+          <CardTitle className="text-base font-semibold">{ti("inventoryReadOnlyTitle")}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 pt-5">
           <p className="text-sm text-muted-foreground">
             {ti("inventoryReadOnly")}
           </p>
@@ -63,11 +64,11 @@ export default function InventoryPage() {
           )}
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{ti("productStock")}</CardTitle>
+      <Card className="shadow-none">
+        <CardHeader className="border-b">
+          <CardTitle className="text-base font-semibold">{ti("productStock")}</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
           {productsQuery.data.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               {ti("noProducts")}
@@ -89,7 +90,7 @@ export default function InventoryPage() {
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell>{product.id}</TableCell>
                       <TableCell>
-                        {new Intl.NumberFormat(locale).format(product.stockQuantity)}
+                        {formatNumber(product.stockQuantity, locale as "en" | "ar")}
                       </TableCell>
                       <TableCell>
                         {product.isAvailable ? ti("available") : ti("unavailable")}

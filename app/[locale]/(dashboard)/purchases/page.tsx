@@ -7,7 +7,7 @@ import { ReceiptText, Search } from "lucide-react";
 
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/Pagination";
 import {
@@ -21,9 +21,19 @@ import {
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
-import { getPurchases } from "@/lib/api";
+import { getPurchases, type Purchase } from "@/lib/api";
+import { formatCurrency, formatNumber } from "@/lib/format";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+
+function purchaseTotal(purchase: Purchase): number {
+  return (
+    purchase.items.reduce(
+      (total, item) => total + item.quantity * Number(item.unitCost),
+      0,
+    ) + Number(purchase.deliveryCost ?? 0)
+  );
+}
 
 export default function PurchasesPage() {
   const t = useTranslations("purchases");
@@ -78,7 +88,7 @@ export default function PurchasesPage() {
   const hasFilters = Boolean(searchText || supplier || from || to || productId);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
         title={t("title")}
         description={t("description")}
@@ -89,13 +99,11 @@ export default function PurchasesPage() {
         }
       />
 
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="shadow-none">
+        <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <CardTitle>{t("listTitle")}</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {t("listDescription")}
-            </p>
+            <CardTitle className="text-base font-semibold">{t("listTitle")}</CardTitle>
+            <CardDescription>{t("listDescription")}</CardDescription>
           </div>
           <label className="relative w-full sm:max-w-xs">
             <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -107,22 +115,9 @@ export default function PurchasesPage() {
               className="ps-9"
             />
           </label>
-          <label className="space-y-1.5 text-sm">
-            <span className="font-medium">{t("productFilter")}</span>
-            <Input
-              type="number"
-              min="1"
-              step="1"
-              value={productId}
-              onChange={(event) => {
-                setProductId(event.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <CardContent className="space-y-4 pt-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <label className="space-y-1.5 text-sm">
               <span className="font-medium">{t("supplier")}</span>
               <Input
@@ -132,6 +127,19 @@ export default function PurchasesPage() {
                   setPage(1);
                 }}
                 placeholder={t("supplierPlaceholder")}
+              />
+            </label>
+            <label className="space-y-1.5 text-sm">
+              <span className="font-medium">{t("productFilter")}</span>
+              <Input
+                type="number"
+                min="1"
+                step="1"
+                value={productId}
+                onChange={(event) => {
+                  setProductId(event.target.value);
+                  setPage(1);
+                }}
               />
             </label>
             <label className="space-y-1.5 text-sm">
@@ -203,14 +211,16 @@ export default function PurchasesPage() {
             />
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="hidden overflow-x-auto md:block">
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="hover:bg-transparent">
                       <TableHead>{t("number")}</TableHead>
                       <TableHead>{t("supplier")}</TableHead>
                       <TableHead>{t("date")}</TableHead>
                       <TableHead>{t("items")}</TableHead>
+                      <TableHead>{t("total")}</TableHead>
+                      <TableHead>{t("invoice")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -226,15 +236,73 @@ export default function PurchasesPage() {
                         </TableCell>
                         <TableCell>{purchase.supplierName}</TableCell>
                         <TableCell>
-                          {new Date(purchase.purchaseDate).toLocaleDateString(
-                            locale,
+                          {new Intl.DateTimeFormat(locale, {
+                            dateStyle: "medium",
+                            numberingSystem: "latn",
+                          }).format(new Date(purchase.purchaseDate))}
+                        </TableCell>
+                        <TableCell>{formatNumber(purchase.items.length, locale as "en" | "ar")}</TableCell>
+                        <TableCell className="font-semibold tabular-nums">
+                          {formatCurrency(purchaseTotal(purchase), locale as "en" | "ar")}
+                        </TableCell>
+                        <TableCell>
+                          {purchase.invoice ? (
+                            <a
+                              href={purchase.invoice}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-primary underline-offset-4 hover:underline"
+                            >
+                              {t("invoice")}
+                            </a>
+                          ) : (
+                            "—"
                           )}
                         </TableCell>
-                        <TableCell>{purchase.items.length}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
+              </div>
+              <div className="space-y-3 md:hidden">
+                {query.data.data.map((purchase) => (
+                  <div key={purchase.id} className="rounded-lg border bg-card p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/purchases/${purchase.id}`}
+                          className="font-semibold text-primary hover:underline"
+                        >
+                          #{purchase.id} · {purchase.supplierName}
+                        </Link>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {new Intl.DateTimeFormat(locale, {
+                            dateStyle: "medium",
+                            numberingSystem: "latn",
+                          }).format(new Date(purchase.purchaseDate))}
+                        </p>
+                      </div>
+                      <span className="font-semibold tabular-nums">
+                        {formatCurrency(purchaseTotal(purchase), locale as "en" | "ar")}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm">
+                      <span className="text-muted-foreground">
+                        {formatNumber(purchase.items.length, locale as "en" | "ar")} {t("items").toLowerCase()}
+                      </span>
+                      {purchase.invoice && (
+                        <a
+                          href={purchase.invoice}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary hover:underline"
+                        >
+                          {t("invoice")}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
               <Pagination
                 currentPage={query.data.meta.page}

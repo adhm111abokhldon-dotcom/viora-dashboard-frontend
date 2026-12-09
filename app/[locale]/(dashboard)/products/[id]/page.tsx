@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import { getProductBySlug } from "@/lib/api";
+import { formatCurrency, formatNumber } from "@/lib/format";
 
 export default function ProductDetailPage() {
   const { id: slug } = useParams<{ id: string }>();
@@ -36,30 +37,40 @@ export default function ProductDetailPage() {
   }
 
   const product = query.data;
-  const numberFormat = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 2,
-  });
-
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
         title={product.name}
         description={product.productNumber ?? product.slug}
         actions={
-          <Button render={<Link href={`/products/${product.slug}/edit`} />}>
-            {ti("editProduct")}
-          </Button>
+          <>
+            <Button variant="outline" render={<Link href="/products" />}>
+              {ti("backToProducts")}
+            </Button>
+            <Button render={<Link href={`/products/${product.slug}/edit`} />}>
+              {ti("editProduct")}
+            </Button>
+          </>
         }
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>{ti("productDetails")}</CardTitle>
+      <Card className="shadow-none">
+        <CardHeader className="border-b">
+          <CardTitle className="text-base font-semibold">{ti("productDetails")}</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <CardContent className="grid gap-5 pt-5 sm:grid-cols-2 lg:grid-cols-3">
           <Detail label={ti("brand")} value={product.brand || "—"} />
-          <Detail label={ti("salePrice")} value={numberFormat.format(Number(product.defaultSalePrice))} />
-          <Detail label={ti("costPrice")} value={numberFormat.format(Number(product.costPrice))} />
-          <Detail label={ti("stock")} value={numberFormat.format(product.stockQuantity)} />
+          <Detail
+            label={ti("salePrice")}
+            value={formatCurrency(Number(product.defaultSalePrice), locale as "en" | "ar")}
+          />
+          <Detail
+            label={ti("costPrice")}
+            value={formatCurrency(Number(product.costPrice), locale as "en" | "ar")}
+          />
+          <Detail
+            label={ti("stock")}
+            value={formatNumber(product.stockQuantity, locale as "en" | "ar")}
+          />
           <Detail
             label={ti("visibility")}
             value={product.isVisible ? ti("visible") : ti("hidden")}
@@ -71,7 +82,7 @@ export default function ProductDetailPage() {
           {product.size !== null && product.size !== undefined && (
             <Detail
               label={ti("size")}
-              value={`${numberFormat.format(product.size)} ${product.sizeUnit ?? ""}`.trim()}
+              value={`${formatNumber(product.size, locale as "en" | "ar")} ${product.sizeUnit ?? ""}`.trim()}
             />
           )}
           {product.shortDescription && (
@@ -91,11 +102,11 @@ export default function ProductDetailPage() {
           )}
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{ti("productImages")}</CardTitle>
+      <Card className="shadow-none">
+        <CardHeader className="border-b">
+          <CardTitle className="text-base font-semibold">{ti("productImages")}</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
           {product.images.length ? (
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {product.images.map((image) => (
