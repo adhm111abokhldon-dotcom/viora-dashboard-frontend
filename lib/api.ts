@@ -86,6 +86,23 @@ function queryString(
   return serialized ? `?${serialized}` : "";
 }
 
+function getArrayResponse<T>(payload: unknown, resource: string): T[] {
+  const items = Array.isArray(payload)
+    ? payload
+    : typeof payload === "object" &&
+        payload !== null &&
+        "data" in payload &&
+        Array.isArray(payload.data)
+      ? payload.data
+      : undefined;
+
+  if (!items) {
+    throw new ApiError(`The API returned an invalid ${resource} response.`, 502);
+  }
+
+  return items as T[];
+}
+
 export type PaginationMeta = {
   total: number;
   page: number;
@@ -151,12 +168,15 @@ export type ProductUpdateInput = {
 };
 
 export async function getProducts(): Promise<Product[]> {
-  return request<Product[]>("/products");
+  return getArrayResponse<Product>(await request<unknown>("/products"), "products");
 }
 
 export async function searchProducts(name: string): Promise<Product[]> {
-  return request<Product[]>(
-    `/products/search${queryString({ name: name.trim() })}`,
+  return getArrayResponse<Product>(
+    await request<unknown>(
+      `/products/search${queryString({ name: name.trim() })}`,
+    ),
+    "products",
   );
 }
 
@@ -426,22 +446,7 @@ export type AdsSyncResponse = {
 };
 
 export async function getAds(): Promise<Ad[]> {
-  const payload = await request<unknown>("/ads");
-  const ads =
-    Array.isArray(payload)
-      ? payload
-      : typeof payload === "object" &&
-          payload !== null &&
-          "data" in payload &&
-          Array.isArray(payload.data)
-        ? payload.data
-        : undefined;
-
-  if (!ads) {
-    throw new ApiError("The API returned an invalid ads response.", 502);
-  }
-
-  return ads as Ad[];
+  return getArrayResponse<Ad>(await request<unknown>("/ads"), "ads");
 }
 
 export async function getAd(id: number): Promise<Ad> {
