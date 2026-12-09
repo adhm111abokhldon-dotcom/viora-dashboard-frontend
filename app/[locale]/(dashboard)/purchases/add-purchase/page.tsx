@@ -10,8 +10,8 @@ import PageHeader from "@/components/PageHeader";
 import PurchaseForm from "@/components/PurchaseForm";
 import {
   createPurchase,
-  getBackendProducts,
-  type CreatePurchaseData,
+  getProducts,
+  type CreatePurchaseInput,
 } from "@/lib/api";
 import { useAppToast } from "@/lib/toast";
 
@@ -22,8 +22,8 @@ export default function AddPurchasePage() {
   const queryClient = useQueryClient();
 
   const productsQuery = useQuery({
-    queryKey: ["products", "backend-list"],
-    queryFn: () => getBackendProducts(),
+    queryKey: ["products"],
+    queryFn: () => getProducts(),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -32,7 +32,7 @@ export default function AddPurchasePage() {
       data,
       invoice,
     }: {
-      data: CreatePurchaseData;
+      data: CreatePurchaseInput;
       invoice?: File;
     }) => createPurchase(data, invoice),
     onSuccess: async () => {

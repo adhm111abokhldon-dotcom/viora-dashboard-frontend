@@ -21,7 +21,7 @@ import {
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
-import { getPurchaseList } from "@/lib/api";
+import { getPurchases } from "@/lib/api";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
@@ -52,7 +52,7 @@ export default function PurchasesPage() {
       { page, limit, search, supplier, from, to, productId },
     ],
     queryFn: () =>
-      getPurchaseList({
+      getPurchases({
         page,
         limit,
         search: search || undefined,

@@ -9,6 +9,7 @@ import {
   Megaphone,
   ReceiptText,
   ShoppingCart,
+  Warehouse,
 } from "lucide-react";
 
 import LogoImg from "@/public/logo.jpeg";
@@ -50,6 +51,11 @@ const navigation = [
     titleKey: "products",
     url: "/products",
     icon: Boxes,
+  },
+  {
+    titleKey: "inventory",
+    url: "/inventory",
+    icon: Warehouse,
   },
   {
     titleKey: "orders",

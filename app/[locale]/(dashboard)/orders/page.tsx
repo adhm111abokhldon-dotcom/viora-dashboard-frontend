@@ -1,36 +1,15 @@
 "use client";
 
-import Image from "next/image";
-import { useLocale, useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
-import {
-  Clock3,
-  DollarSign,
-  ImageIcon,
-  Package,
-  Plus,
-  Search,
-  ShoppingBag,
-  UserRound,
-} from "lucide-react";
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-} from "@tanstack/react-query";
+import { useLocale, useTranslations } from "next-intl";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ReceiptText, Search } from "lucide-react";
 
+import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Pagination } from "@/components/ui/Pagination";
 import {
   Table,
   TableBody,
@@ -39,739 +18,314 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
+import EmptyState from "@/components/EmptyState";
+import ErrorState from "@/components/ErrorState";
+import OrderActions from "@/components/OrderActions";
+import PageHeader from "@/components/PageHeader";
+import StatusBadge from "@/components/StatusBadge";
 import {
+  cancelOrder,
+  deliverOrder,
   getOrders,
-  updateOrderStatus,
-  type Order,
+  type OrderFilters,
   type OrderStatus,
 } from "@/lib/api";
-import { summarizeItems } from "@/lib/orders";
-import { Pagination } from "@/components/ui/Pagination";
-import ProductsLoading from "@/components/ProductsLoading";
-import OrderActions from "@/components/OrderActions";
-import StatusBadge from "@/components/StatusBadge";
-import PageHeader from "@/components/PageHeader";
-import ErrorState from "@/components/ErrorState";
-import { containerVariants, itemVariants } from "@/lib/motion";
-import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
-import { apiErrorMessage } from "@/lib/errors";
 import { useAppToast } from "@/lib/toast";
-import { useInvalidateAll } from "@/lib/queries";
 
-function ProfitText({ order, locale }: { order: Order; locale: "en" | "ar" }) {
-  if (order.status === "Cancelled") {
-    return <span className="text-text-muted">—</span>;
-  }
-
-  const isLoss = order.profit < 0;
-
-  return (
-    <span
-      className={
-        isLoss
-          ? "font-semibold text-destructive tabular-nums"
-          : "font-semibold text-success tabular-nums"
-      }
-    >
-      {isLoss ? "-" : "+"}
-      {formatCurrency(Math.abs(order.profit), locale)}
-    </span>
-  );
-}
-
-function ProductThumbnail({
-  imageUrl,
-  productName,
-}: {
-  imageUrl?: string;
-  productName: string;
-}) {
-  if (imageUrl) {
-    return (
-      <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface">
-        <Image
-          src={imageUrl}
-          alt={productName}
-          width={56}
-          height={56}
-          loading="lazy"
-          className="size-full object-cover"
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="flex size-14 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-text-muted"
-      aria-hidden="true"
-    >
-      <ImageIcon className="size-5" />
-    </div>
-  );
-}
-
-type SummaryTone = "primary" | "success" | "warning";
-
-const summaryStyles: Record<
-  SummaryTone,
-  {
-    icon: string;
-    border: string;
-  }
-> = {
-  primary: {
-    icon: "bg-primary text-primary-foreground",
-    border: "border-s-primary",
-  },
-  success: {
-    icon: "bg-success text-success-foreground",
-    border: "border-s-success",
-  },
-  warning: {
-    icon: "bg-warning text-warning-foreground",
-    border: "border-s-warning",
-  },
-};
-
-function SummaryCard({
-  label,
-  value,
-  icon: Icon,
-  tone = "primary",
-  hint,
-}: {
-  label: string;
-  value: string;
-  icon: typeof ShoppingBag;
-  tone?: SummaryTone;
-  hint?: string;
-}) {
-  const styles = summaryStyles[tone];
-
-  return (
-    <div
-      className={`flex min-w-0 items-center gap-4 rounded-lg border border-border border-s-4 bg-card px-5 py-5 ${styles.border}`}
-    >
-      <div
-        className={`flex size-11 shrink-0 items-center justify-center rounded-md ${styles.icon}`}
-      >
-        <Icon className="size-5" />
-      </div>
-
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-text-muted">{label}</p>
-
-        <p className="mt-1 text-2xl font-bold leading-none tabular-nums text-text">
-          {value}
-        </p>
-
-        {hint && (
-          <p className="mt-1.5 truncate text-xs text-text-muted">{hint}</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function OrderProduct({
-  order,
-  label,
-  additionalItems,
-  quantity,
-  locale,
-  t,
-}: {
-  order: Order;
-  label: string;
-  additionalItems: number;
-  quantity: number;
-  locale: "en" | "ar";
-  t: (key: string, values?: Record<string, string | number>) => string;
-}) {
-  const firstItem = order.items[0];
-
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      {firstItem && (
-        <ProductThumbnail
-          imageUrl={firstItem.imageUrl}
-          productName={firstItem.name}
-        />
-      )}
-
-      <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <p className="truncate text-sm font-medium text-text">{label}</p>
-
-          {additionalItems > 0 && (
-            <span className="shrink-0 text-xs font-semibold text-text-muted">
-              +{formatNumber(additionalItems, locale)}
-            </span>
-          )}
-        </div>
-
-        <p className="mt-0.5 text-xs text-text-muted">
-          {t("quantityShort", {
-            quantity: formatNumber(quantity, locale),
-          })}
-        </p>
-      </div>
-    </div>
-  );
-}
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
 export default function OrdersPage() {
   const t = useTranslations("orders");
-  const tStatus = useTranslations("status");
+  const ti = useTranslations("integration");
   const te = useTranslations("errors");
-  const locale = useLocale() as "en" | "ar";
-
-  const statusLabel: Record<string, string> = {
-    Pending: tStatus("pending"),
-    Delivered: tStatus("delivered"),
-    Cancelled: tStatus("cancelled"),
-  };
-
-  const invalidateAll = useInvalidateAll();
+  const locale = useLocale();
+  const queryClient = useQueryClient();
   const toast = useAppToast();
-
   const [page, setPage] = useState(1);
-  const [searchInput, setSearchInput] = useState("");
+  const [limit, setLimit] = useState(10);
+  const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [status, setStatus] = useState<OrderStatus | "">("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [adId, setAdId] = useState("");
+  const [payment, setPayment] = useState("");
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(searchInput.trim());
+    const timer = window.setTimeout(() => {
+      setSearch(searchText.trim());
       setPage(1);
-    }, 400);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchText]);
 
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  const limit = 10;
-
-  const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
-    queryKey: ["orders", page, limit, search, statusFilter],
-    queryFn: () =>
-      getOrders(page, limit, {
-        search,
-        status: statusFilter,
-      }),
+  const filters: OrderFilters = {
+    page,
+    limit,
+    search: search || undefined,
+    status: status || undefined,
+    from: from || undefined,
+    to: to || undefined,
+    adId: adId ? Number(adId) : undefined,
+    isPaymentReceived:
+      payment === "" ? undefined : payment === "true",
+  };
+  const query = useQuery({
+    queryKey: ["orders", filters],
+    queryFn: () => getOrders(filters),
     placeholderData: keepPreviousData,
   });
 
-  const orders = data?.orders ?? [];
-  const pagination = data?.pagination;
-  const stats = data?.stats;
-
-  const updateOrderStatusMutation = useMutation({
+  const statusMutation = useMutation({
     mutationFn: ({
-      orderId,
-      status,
+      id,
+      action,
     }: {
-      orderId: string;
-      status: OrderStatus;
-    }) => updateOrderStatus(orderId, status),
-
-    onSuccess: async (_data, variables) => {
+      id: number;
+      action: "deliver" | "cancel";
+    }) => (action === "deliver" ? deliverOrder(id) : cancelOrder(id)),
+    onSuccess: async (_order, variables) => {
       toast.success(
-        variables.status === "Delivered"
-          ? "orderMarkedDelivered"
-          : "orderCancelled",
+        variables.action === "deliver" ? "orderMarkedDelivered" : "orderCancelled",
       );
-
-      await invalidateAll();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["order"] }),
+        queryClient.invalidateQueries({ queryKey: ["reports"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["advertisingPerformance"] }),
+      ]);
     },
-
-    onError: (error) => {
-      toast.error(error, "updateOrderStatus");
-    },
+    onError: (error) => toast.error(error, "updateOrderStatus"),
   });
 
-  const hasFilters = search !== "" || statusFilter !== "all";
-
   function clearFilters() {
-    setSearchInput("");
+    setSearchText("");
     setSearch("");
-    setStatusFilter("all");
+    setStatus("");
+    setFrom("");
+    setTo("");
+    setAdId("");
+    setPayment("");
     setPage(1);
   }
 
-  function handleStatusChange(orderId: string, status: OrderStatus) {
-    updateOrderStatusMutation.mutate({
-      orderId,
-      status,
-    });
-  }
-
-  if (isLoading) {
-    return <ProductsLoading />;
-  }
-
-  if (isError) {
-    return (
-      <div className="mx-auto w-full max-w-400 space-y-6">
-        <PageHeader title={t("title")} description={t("description")} />
-
-        <ErrorState
-          description={apiErrorMessage(error, te, te("orders"))}
-          onRetry={() => refetch()}
-        />
-      </div>
-    );
-  }
+  const hasFilters = Boolean(searchText || status || from || to || adId || payment);
+  const numberFormat = new Intl.NumberFormat(locale);
 
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="show"
-      className="mx-auto w-full max-w-400 space-y-7 overflow-x-hidden"
-    >
-      {/* Header */}
-      <motion.div variants={itemVariants}>
-        <PageHeader
-          title={t("title")}
-          description={t("description")}
-          actions={
-            <Button
-              nativeButton={false}
-              render={<Link href="/orders/add-order" />}
-              className="w-full sm:w-auto"
-            >
-              <Plus className="size-4" />
-              {t("newOrder")}
-            </Button>
-          }
-        />
-      </motion.div>
-
-
-      {/* Summary */}
-      <motion.div
-        variants={itemVariants}
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <SummaryCard
-          label={t("totalOrders")}
-          value={formatNumber(stats?.totalOrders ?? 0, locale)}
-          icon={ShoppingBag}
-          tone="primary"
-        />
-
-        <SummaryCard
-          label={t("pending")}
-          value={formatNumber(stats?.pendingOrders ?? 0, locale)}
-          icon={Clock3}
-          tone="warning"
-        />
-
-        <SummaryCard
-          label={t("delivered")}
-          value={formatNumber(stats?.deliveredOrders ?? 0, locale)}
-          icon={Package}
-          tone="success"
-        />
-
-        <SummaryCard
-          label={t("revenue")}
-          value={formatCurrency(stats?.revenue ?? 0, locale)}
-          icon={DollarSign}
-          tone="primary"
-          hint={t("profitHint", {
-            amount: formatCurrency(stats?.profit ?? 0, locale),
-          })}
-        />
-      </motion.div>
-
-      {/* Orders */}
-      <motion.div variants={itemVariants}>
-        <Card className="overflow-hidden rounded-lg border border-border bg-card shadow-none">
-          <CardHeader className="gap-4 border-b border-border">
-            <div>
-              <CardTitle className="text-base font-semibold text-text">
-                {t("allOrders")}
-              </CardTitle>
-
-              <p className="mt-1 text-sm text-text-muted">
-                {t("allOrdersDescription")}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="relative min-w-0 flex-1 sm:max-w-sm">
-                <Search className="pointer-events-none absolute inset-s-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
-
-                <Input
-                  value={searchInput}
-                  onChange={(event) => setSearchInput(event.target.value)}
-                  placeholder={t("searchPlaceholder")}
-                  aria-label={t("searchAria")}
-                  className="ps-9"
-                />
-              </div>
-
-              <Select
-                value={statusFilter}
-                onValueChange={(value) => {
-                  setStatusFilter(value ?? "all");
+    <div className="space-y-6">
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        actions={
+          <Button render={<Link href="/orders/add-order" />}>
+            {t("newOrder")}
+          </Button>
+        }
+      />
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <CardTitle>{t("allOrders")}</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {ti("ordersServerFiltering")}
+            </p>
+          </div>
+          <label className="relative w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
+              placeholder={ti("orderSearch")}
+              aria-label={ti("orderSearch")}
+              className="ps-9"
+            />
+          </label>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <label className="space-y-1.5 text-sm">
+              <span className="font-medium">{ti("status")}</span>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-2.5"
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value as OrderStatus | "");
                   setPage(1);
                 }}
               >
-                <SelectTrigger
-                  className="w-full sm:w-40"
-                  aria-label={tStatus("filterAria")}
-                >
-                  <SelectValue placeholder={tStatus("filterPlaceholder")}>
-                    {statusFilter === "all"
-                      ? tStatus("all")
-                      : (statusLabel[statusFilter] ?? statusFilter)}
-                  </SelectValue>
-                </SelectTrigger>
+                <option value="">{ti("allStatuses")}</option>
+                <option value="pending">{ti("pending")}</option>
+                <option value="delivered">{ti("delivered")}</option>
+                <option value="cancelled">{ti("cancelled")}</option>
+              </select>
+            </label>
+            <label className="space-y-1.5 text-sm">
+              <span className="font-medium">{ti("from")}</span>
+              <Input type="date" value={from} onChange={(event) => {
+                setFrom(event.target.value);
+                setPage(1);
+              }} />
+            </label>
+            <label className="space-y-1.5 text-sm">
+              <span className="font-medium">{ti("to")}</span>
+              <Input type="date" value={to} onChange={(event) => {
+                setTo(event.target.value);
+                setPage(1);
+              }} />
+            </label>
+            <label className="space-y-1.5 text-sm">
+              <span className="font-medium">{ti("adId")}</span>
+              <Input
+                type="number"
+                min="1"
+                step="1"
+                value={adId}
+                onChange={(event) => {
+                  setAdId(event.target.value);
+                  setPage(1);
+                }}
+              />
+            </label>
+            <label className="space-y-1.5 text-sm">
+              <span className="font-medium">{ti("payment")}</span>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-2.5"
+                value={payment}
+                onChange={(event) => {
+                  setPayment(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">{ti("all")}</option>
+                <option value="true">{ti("received")}</option>
+                <option value="false">{ti("notReceived")}</option>
+              </select>
+            </label>
+            <label className="space-y-1.5 text-sm">
+              <span className="font-medium">{ti("pageSize")}</span>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-2.5"
+                value={limit}
+                onChange={(event) => {
+                  setLimit(Number(event.target.value));
+                  setPage(1);
+                }}
+              >
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>{size}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {hasFilters && (
+            <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+              {t("clearFilters")}
+            </Button>
+          )}
 
-                <SelectContent>
-                  <SelectItem value="all">{tStatus("all")}</SelectItem>
-
-                  <SelectItem value="Pending">{tStatus("pending")}</SelectItem>
-
-                  <SelectItem value="Delivered">
-                    {tStatus("delivered")}
-                  </SelectItem>
-
-                  <SelectItem value="Cancelled">
-                    {tStatus("cancelled")}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+          {query.isError && !query.data ? (
+            <ErrorState
+              description={te("orders")}
+              onRetry={() => void query.refetch()}
+            />
+          ) : query.isPending ? (
+            <div className="space-y-3 py-4" aria-label={ti("loading")}>
+              {Array.from({ length: 5 }, (_, index) => (
+                <div key={index} className="h-12 animate-pulse rounded-md bg-muted" />
+              ))}
             </div>
-          </CardHeader>
-
-          <CardContent className="p-0">
-            {orders.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-                <div className="flex size-10 items-center justify-center rounded-md border border-border bg-surface text-text-muted">
-                  <ShoppingBag className="size-4" />
-                </div>
-
-                <p className="text-sm font-medium text-text">
-                  {hasFilters ? t("emptyFiltered") : t("empty")}
+          ) : query.data.data.length === 0 ? (
+            <EmptyState
+              icon={ReceiptText}
+              title={hasFilters ? t("emptyFiltered") : t("empty")}
+              description={!hasFilters ? ti("ordersEmptyDescription") : undefined}
+            />
+          ) : (
+            <>
+              {query.isError && (
+                <p role="status" className="text-sm text-destructive">
+                  {te("orders")}
                 </p>
-
-                {hasFilters ? (
-                  <Button variant="outline" onClick={clearFilters}>
-                    {t("clearFilters")}
-                  </Button>
-                ) : (
-                  <Button
-                    nativeButton={false}
-                    variant="outline"
-                    render={<Link href="/orders/add-order" />}
-                  >
-                    <Plus className="size-4" />
-                    {t("createFirst")}
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <>
-                {/* Desktop */}
-                <div className="hidden md:block">
-                  <div
-                    className={`max-h-170 overflow-y-auto overflow-x-hidden transition-opacity ${
-                      isFetching ? "opacity-60" : ""
-                    }`}
-                  >
-                    <Table>
-                      <TableHeader className="sticky top-0 z-10 bg-card">
-                        <TableRow className="border-b border-border hover:bg-transparent">
-                          <TableHead>{t("tableOrder")}</TableHead>
-
-                          <TableHead>{t("tableCustomer")}</TableHead>
-
-                          <TableHead>{t("tableCampaign")}</TableHead>
-
-                          <TableHead>{t("tableItems")}</TableHead>
-
-                          <TableHead>{t("tableTotal")}</TableHead>
-
-                          <TableHead>{t("tableProfit")}</TableHead>
-
-                          <TableHead>{t("tableStatus")}</TableHead>
-
-                          <TableHead className="w-12" />
-                        </TableRow>
-                      </TableHeader>
-
-                      <TableBody>
-                        {orders.map((order) => {
-                          const { label, quantity } = summarizeItems(order, t);
-
-                          const additionalItems = Math.max(
-                            order.items.length - 1,
-                            0,
-                          );
-
-                          return (
-                            <TableRow
-                              key={order._id}
-                              className="border-b border-border last:border-b-0"
+              )}
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{ti("orderNumber")}</TableHead>
+                      <TableHead>{t("tableCustomer")}</TableHead>
+                      <TableHead>{ti("phone")}</TableHead>
+                      <TableHead>{ti("status")}</TableHead>
+                      <TableHead>{ti("payment")}</TableHead>
+                      <TableHead>{ti("adId")}</TableHead>
+                      <TableHead>{ti("createdAt")}</TableHead>
+                      <TableHead className="text-end">{ti("actions")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {query.data.data.map((order) => (
+                      <TableRow key={order.id}>
+                        <TableCell>
+                          <Link
+                            href={`/orders/${order.id}`}
+                            className="font-medium text-primary hover:underline"
+                          >
+                            #{order.orderNumber}
+                          </Link>
+                          <div className="text-xs text-muted-foreground">
+                            {order.orderId}
+                          </div>
+                        </TableCell>
+                        <TableCell>{order.customerName}</TableCell>
+                        <TableCell>{order.phone}</TableCell>
+                        <TableCell><StatusBadge status={order.status} /></TableCell>
+                        <TableCell>
+                          {order.isPaymentReceived ? ti("received") : ti("notReceived")}
+                        </TableCell>
+                        <TableCell>
+                          {order.adId ? (
+                            <Link
+                              href={`/advertising/${order.adId}`}
+                              className="hover:underline"
                             >
-                              {/* Order */}
-                              <TableCell className="py-4">
-                                <p className="font-semibold tabular-nums text-text">
-                                  <span dir="ltr">#{order.orderNumber ?? "—"}</span>
-                                </p>
-
-                                <p className="mt-1 text-xs text-text-muted">
-                                  {formatDate(order.createdAt, locale)}
-                                </p>
-                              </TableCell>
-
-                              {/* Customer */}
-                              <TableCell className="py-4">
-                                <div className="flex items-center gap-3">
-                                  <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-text-muted">
-                                    <UserRound className="size-4" />
-                                  </div>
-
-                                  <div className="min-w-0">
-                                    <p className="truncate text-sm font-medium text-text">
-                                      {order.customer}
-                                    </p>
-
-                                    <p
-                                      dir="ltr"
-                                      className="mt-0.5 text-xs text-text-muted"
-                                    >
-                                      {order.phone}
-                                    </p>
-                                  </div>
-                                </div>
-                              </TableCell>
-
-                              {/* Campaign */}
-                              <TableCell className="py-4">
-                                <p className="text-sm text-text-muted">
-                                  {order.campaign?.campaign ?? "—"}
-                                </p>
-                              </TableCell>
-
-                              {/* Items */}
-                              <TableCell className="py-4">
-                                <OrderProduct
-                                  order={order}
-                                  label={label}
-                                  additionalItems={additionalItems}
-                                  quantity={quantity}
-                                  locale={locale}
-                                  t={t}
-                                />
-                              </TableCell>
-
-                              {/* Total */}
-                              <TableCell className="py-4">
-                                <p className="font-semibold tabular-nums text-text">
-                                  {formatCurrency(order.total, locale)}
-                                </p>
-
-                                {order.deliveryCharged > 0 && (
-                                  <p className="mt-1 text-xs text-text-muted tabular-nums">
-                                    {t("inclDelivery", {
-                                      amount: formatCurrency(
-                                        order.deliveryCharged,
-                                        locale,
-                                      ),
-                                    })}
-                                  </p>
-                                )}
-                              </TableCell>
-
-                              {/* Profit */}
-                              <TableCell className="py-4">
-                                <ProfitText order={order} locale={locale} />
-                              </TableCell>
-
-                              {/* Status */}
-                              <TableCell className="py-4">
-                                <StatusBadge status={order.status} />
-                              </TableCell>
-
-                              {/* Actions */}
-                              <TableCell className="py-4">
-                                <OrderActions
-                                  order={order}
-                                  onStatusChange={handleStatusChange}
-                                  isUpdatingStatus={
-                                    updateOrderStatusMutation.isPending
-                                  }
-                                />
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </div>
-
-                {/* Mobile */}
-                <div className="md:hidden">
-                  <div
-                    className={`max-h-170 divide-y divide-border overflow-y-auto overflow-x-hidden transition-opacity ${
-                      isFetching ? "opacity-60" : ""
-                    }`}
-                  >
-                    {orders.map((order) => {
-                      const { label, quantity } = summarizeItems(order, t);
-
-                      const additionalItems = Math.max(
-                        order.items.length - 1,
-                        0,
-                      );
-
-                      return (
-                        <div key={order._id} className="space-y-5 p-5">
-                          {/* Order Header */}
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="font-semibold tabular-nums text-text">
-                                  <span dir="ltr">#{order.orderNumber ?? "—"}</span>
-                                </p>
-
-                                <StatusBadge status={order.status} />
-                              </div>
-
-                              <p className="mt-1 text-xs text-text-muted">
-                                {formatDate(order.createdAt, locale)}
-                              </p>
-                            </div>
-
-                            <OrderActions
-                              order={order}
-                              onStatusChange={handleStatusChange}
-                              isUpdatingStatus={
-                                updateOrderStatusMutation.isPending
-                              }
-                            />
-                          </div>
-
-                          {/* Customer */}
-                          <div className="flex items-center gap-3">
-                            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-text-muted">
-                              <UserRound className="size-4" />
-                            </div>
-
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-text">
-                                {order.customer}
-                              </p>
-
-                              <p
-                                dir="ltr"
-                                className="mt-0.5 text-xs text-text-muted"
-                              >
-                                {order.phone}
-                              </p>
-
-                              <p className="mt-1 truncate text-xs text-text-muted">
-                                {t("tableCampaign")}:{" "}
-                                {order.campaign?.campaign ?? "—"}
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* Order Metrics */}
-                          <div className="grid grid-cols-2 overflow-hidden rounded-md border border-border">
-                            {/* Product */}
-                            <div className="border-e border-b border-border p-3.5">
-                              <p className="text-xs font-medium text-text-muted">
-                                {t("items")}
-                              </p>
-
-                              <div className="mt-2">
-                                <OrderProduct
-                                  order={order}
-                                  label={label}
-                                  additionalItems={additionalItems}
-                                  quantity={quantity}
-                                  locale={locale}
-                                  t={t}
-                                />
-                              </div>
-                            </div>
-
-                            {/* Quantity */}
-                            <div className="border-b border-border p-3.5">
-                              <p className="text-xs font-medium text-text-muted">
-                                {t("quantity")}
-                              </p>
-
-                              <p className="mt-2 text-sm font-semibold tabular-nums text-text">
-                                {formatNumber(quantity, locale)}
-                              </p>
-                            </div>
-
-                            {/* Total */}
-                            <div className="border-e border-border p-3.5">
-                              <p className="text-xs font-medium text-text-muted">
-                                {t("total")}
-                              </p>
-
-                              <p className="mt-2 text-sm font-semibold tabular-nums text-text">
-                                {formatCurrency(order.total, locale)}
-                              </p>
-
-                              {order.deliveryCharged > 0 && (
-                                <p className="mt-0.5 text-xs text-text-muted tabular-nums">
-                                  {t("inclDelivery", {
-                                    amount: formatCurrency(
-                                      order.deliveryCharged,
-                                      locale,
-                                    ),
-                                  })}
-                                </p>
-                              )}
-                            </div>
-
-                            {/* Profit */}
-                            <div className="p-3.5">
-                              <p className="text-xs font-medium text-text-muted">
-                                {t("profit")}
-                              </p>
-
-                              <p className="mt-2 text-sm">
-                                <ProfitText order={order} locale={locale} />
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </motion.div>
-
-      {/* Pagination */}
-      {(pagination?.totalPages ?? 1) > 1 && (
-        <motion.div variants={itemVariants}>
-          <Pagination
-            currentPage={pagination?.currentPage ?? page}
-            totalPages={pagination?.totalPages ?? 1}
-            hasPreviousPage={pagination?.hasPreviousPage ?? false}
-            hasNextPage={pagination?.hasNextPage ?? false}
-            onPrevious={() => setPage((current) => Math.max(current - 1, 1))}
-            onNext={() => setPage((current) => current + 1)}
-          />
-        </motion.div>
-      )}
-    </motion.div>
+                              #{order.adId}
+                            </Link>
+                          ) : "—"}
+                        </TableCell>
+                        <TableCell>
+                          {new Date(order.createdAt).toLocaleDateString(locale)}
+                        </TableCell>
+                        <TableCell className="text-end">
+                          <OrderActions
+                            order={order}
+                            isUpdating={statusMutation.isPending}
+                            onDeliver={(id) => statusMutation.mutate({ id, action: "deliver" })}
+                            onCancel={(id) => statusMutation.mutate({ id, action: "cancel" })}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <Pagination
+                currentPage={query.data.meta.page}
+                totalPages={Math.max(query.data.meta.totalPages, 1)}
+                hasPreviousPage={query.data.meta.page > 1}
+                hasNextPage={query.data.meta.page < query.data.meta.totalPages}
+                onPrevious={() => setPage((current) => Math.max(1, current - 1))}
+                onNext={() => setPage((current) => current + 1)}
+                isFetching={query.isFetching}
+              />
+              <p className="text-xs text-muted-foreground">
+                {ti("totalOrdersCount", { count: numberFormat.format(query.data.meta.total) })}
+              </p>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

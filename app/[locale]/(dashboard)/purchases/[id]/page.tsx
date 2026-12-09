@@ -23,7 +23,7 @@ import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import {
   deletePurchase,
-  getPurchaseById,
+  getPurchase,
 } from "@/lib/api";
 import { useAppToast } from "@/lib/toast";
 
@@ -40,7 +40,7 @@ export default function PurchaseDetailPage() {
 
   const purchaseQuery = useQuery({
     queryKey: ["purchase", id],
-    queryFn: () => getPurchaseById(id),
+    queryFn: () => getPurchase(id),
     enabled: Number.isInteger(id) && id > 0,
     staleTime: 60_000,
   });

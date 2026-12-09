@@ -12,16 +12,12 @@ export default function StatusBadge({
   status: OrderStatus;
   className?: string;
 }) {
-  /*
-   * Statuses come from the API as the canonical English values
-   * (Pending / Delivered / Cancelled) and are only translated for display.
-   */
   const t = useTranslations("status");
 
   const label = {
-    Pending: t("pending"),
-    Delivered: t("delivered"),
-    Cancelled: t("cancelled"),
+    pending: t("pending"),
+    delivered: t("delivered"),
+    cancelled: t("cancelled"),
   }[status];
 
   return (

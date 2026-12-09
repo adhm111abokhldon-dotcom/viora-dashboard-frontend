@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  BackendProduct,
-  CreatePurchaseData,
-  PurchaseRecord,
+  CreatePurchaseInput,
+  Product,
+  Purchase,
   PurchaseItemInput,
 } from "@/lib/api";
 
@@ -26,11 +26,11 @@ type PurchaseRow = {
 };
 
 type PurchaseFormProps = {
-  products: BackendProduct[];
-  initialPurchase?: PurchaseRecord;
+  products: Product[];
+  initialPurchase?: Purchase;
   editing?: boolean;
   isSubmitting: boolean;
-  onSubmit: (data: CreatePurchaseData, invoice?: File) => void;
+  onSubmit: (data: CreatePurchaseInput, invoice?: File) => void;
 };
 
 function createEmptyRow(key: number): PurchaseRow {

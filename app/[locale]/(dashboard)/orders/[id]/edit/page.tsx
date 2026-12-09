@@ -1,955 +1,314 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Save, Trash2 } from "lucide-react";
-import { motion } from "motion/react";
+import { useTranslations } from "next-intl";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@/i18n/navigation";
 
+import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import ErrorState from "@/components/ErrorState";
+import PageHeader from "@/components/PageHeader";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
-import {
-  type CreateOrderData,
-  getOrderById,
+  getAds,
+  getOrder,
   getProducts,
   updateOrder,
+  type OrderItemInput,
+  type UpdateOrderInput,
 } from "@/lib/api";
-import { useRouter } from "@/i18n/navigation";
-import { formatCurrency, formatNumber } from "@/lib/format";
 import { useAppToast } from "@/lib/toast";
-import { useInvalidateAll } from "@/lib/queries";
 
-type FormErrors = {
-  customer?: string;
-  orderId?: string;
-  phone?: string;
-  address?: string;
-  deliveryCharged?: string;
-  deliveryCost?: string;
-};
-
-type Row = {
-  id: number;
+type OrderLine = {
+  key: number;
   productId: string;
   quantity: string;
-  unitPrice: string;
-
-  // نستخدمها فقط للحساب داخل الصفحة.
-  // ما منرسلها للـ backend.
-  unitCost: number;
+  unitSalePrice: string;
 };
 
 export default function EditOrderPage() {
+  const { id: idParam } = useParams<{ id: string }>();
+  const id = Number(idParam);
   const t = useTranslations("orders.edit");
-  const tOrders = useTranslations("orders");
-  const tf = useTranslations("orderForm");
-  const tv = useTranslations("orderForm.validation");
-  const tStatus = useTranslations("status");
-  const tp = useTranslations("products");
-  const tc = useTranslations("common");
-  const locale = useLocale() as "en" | "ar";
-
-  const params = useParams();
+  const ti = useTranslations("integration");
+  const te = useTranslations("errors");
   const router = useRouter();
-  const invalidateAll = useInvalidateAll();
   const toast = useAppToast();
+  const queryClient = useQueryClient();
+  const [customerName, setCustomerName] = useState<string>();
+  const [orderId, setOrderId] = useState<string>();
+  const [phone, setPhone] = useState<string>();
+  const [address, setAddress] = useState<string>();
+  const [deliveryCost, setDeliveryCost] = useState<string>();
+  const [deliveryCharged, setDeliveryCharged] = useState<string>();
+  const [adId, setAdId] = useState<string>();
+  const [isPaymentReceived, setIsPaymentReceived] = useState<boolean>();
+  const [lines, setLines] = useState<OrderLine[]>();
 
-  const orderId = params.id as string;
-
-  const [customer, setCustomer] = useState("");
-  const [externalOrderId, setExternalOrderId] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-
-  const [rows, setRows] = useState<Row[]>([]);
-
-  const [deliveryCharged, setDeliveryCharged] = useState("0");
-
-  const [deliveryCost, setDeliveryCost] = useState("0");
-
-  const [errors, setErrors] = useState<FormErrors>({});
-
-  const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
-
-  const nextRowId = useRef(1);
-
-  const {
-    data: order,
-    isLoading: isOrderLoading,
-    isError: isOrderError,
-  } = useQuery({
-    queryKey: ["order", orderId],
-    queryFn: () => getOrderById(orderId),
-    enabled: Boolean(orderId),
+  const orderQuery = useQuery({
+    queryKey: ["order", id],
+    queryFn: () => getOrder(id),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+  const productsQuery = useQuery({
+    queryKey: ["products"],
+    queryFn: getProducts,
+  });
+  const adsQuery = useQuery({
+    queryKey: ["ads"],
+    queryFn: getAds,
   });
 
-  const { data: productsData, isLoading: isProductsLoading } = useQuery({
-    queryKey: ["products", "order-edit"],
-    queryFn: () => getProducts(1, 100),
-  });
-
-  const products = productsData?.products ?? [];
-
-  /*
-   * Load existing order into the form.
-   *
-   * مهم:
-   * unitCost مأخوذ من order.items وليس من Product.
-   * لأن الربح التاريخي لازم يعتمد على كلفة المنتج وقت الأوردر.
-   */
-  /* eslint-disable react-hooks/set-state-in-effect */
-  /*
-   * Load the fetched order into the local, editable form state.
-   * Syncing server data into a form is a legitimate use of an effect,
-   * so the set-state-in-effect rule is disabled for this block.
-   */
-  useEffect(() => {
-    if (!order) return;
-
-    setCustomer(order.customer);
-    setExternalOrderId(order.orderId ?? "");
-    setPhone(order.phone);
-    setAddress(order.address ?? "");
-
-    setRows(
-      order.items.map((item) => ({
-        id: nextRowId.current++,
-        productId: item.productId,
-        quantity: String(item.quantity),
-        unitPrice: String(item.unitPrice),
-        unitCost: item.unitCost,
-      })),
-    );
-
-    setDeliveryCharged(String(order.deliveryCharged));
-
-    setDeliveryCost(String(order.deliveryCost));
-  }, [order]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  /*
-   * --------------------------------------------------------------------------
-   * Live calculations
-   * --------------------------------------------------------------------------
-   */
-
-  const lines = rows.map((row) => ({
-    row,
-    product: products.find((product) => product._id === row.productId),
-    quantity: Number(row.quantity),
-    unitPrice: Number(row.unitPrice),
-    unitCost: row.unitCost,
-  }));
-
-  const validLines = lines.filter(
-    (line) => line.product && line.quantity > 0 && line.unitPrice > 0,
-  );
-
-  const itemsTotal = validLines.reduce(
-    (sum, line) => sum + line.quantity * line.unitPrice,
-    0,
-  );
-
-  const itemsCost = validLines.reduce(
-    (sum, line) => sum + line.quantity * line.unitCost,
-    0,
-  );
-
-  const deliveryChargedNumber = Number(deliveryCharged) || 0;
-
-  const deliveryCostNumber = Number(deliveryCost) || 0;
-
-  const total = itemsTotal + deliveryChargedNumber;
-
-  const profit = total - itemsCost - deliveryCostNumber;
-
-  /*
-   * --------------------------------------------------------------------------
-   * Mutation
-   * --------------------------------------------------------------------------
-   */
-
-  const updateOrderMutation = useMutation({
-    mutationFn: (data: CreateOrderData) => updateOrder(orderId, data),
-
+  const order = orderQuery.data;
+  const mutation = useMutation({
+    mutationFn: (input: UpdateOrderInput) => updateOrder(id, input),
     onSuccess: async () => {
       toast.success("orderUpdated");
-
-      await invalidateAll();
-
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["order", id] }),
+        queryClient.invalidateQueries({ queryKey: ["reports"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["advertisingPerformance"] }),
+      ]);
       router.push("/orders");
     },
-
-    onError: (error) => {
-      toast.error(error, "updateOrder");
-    },
+    onError: (error) => toast.error(error, "updateOrder"),
   });
 
-  /*
-   * --------------------------------------------------------------------------
-   * Helpers
-   * --------------------------------------------------------------------------
-   */
-
-  function updateRow(id: number, patch: Partial<Row>) {
-    setRows((current) =>
-      current.map((row) => (row.id === id ? { ...row, ...patch } : row)),
-    );
-
-    setRowErrors((current) => {
-      const rest = { ...current };
-      delete rest[id];
-      return rest;
-    });
+  if (!Number.isInteger(id) || id < 1) {
+    return <ErrorState description={t("notFound")} />;
   }
-
-  function handleProductChange(id: number, productId: string) {
-    const product = products.find((item) => item._id === productId);
-    const currentRow = rows.find((row) => row.id === id);
-
-    updateRow(id, {
-      productId,
-      unitPrice: product ? String(product.price) : "",
-      unitCost:
-        currentRow?.productId === productId
-          ? currentRow.unitCost
-          : (product?.cost ?? 0),
-    });
-  }
-
-  function addRow() {
-    setRows((current) => [
-      ...current,
-      {
-        id: nextRowId.current++,
-        productId: "",
-        quantity: "1",
-        unitPrice: "",
-        unitCost: 0,
-      },
-    ]);
-  }
-
-  function removeRow(id: number) {
-    setRows((current) => current.filter((row) => row.id !== id));
-
-    setRowErrors((current) => {
-      const rest = { ...current };
-      delete rest[id];
-      return rest;
-    });
-  }
-
-  /*
-   * --------------------------------------------------------------------------
-   * Validation
-   * --------------------------------------------------------------------------
-   */
-
-  function validate(): boolean {
-    const nextErrors: FormErrors = {};
-    const nextRowErrors: Record<number, string> = {};
-
-    if (!customer.trim()) {
-      nextErrors.customer = tv("customerRequired");
-    }
-
-    if (!externalOrderId.trim() || externalOrderId.trim().length > 10) {
-      nextErrors.orderId = tv("orderIdInvalid");
-    }
-
-    if (!phone.trim()) {
-      nextErrors.phone = tv("phoneRequiredShort");
-    }
-
-    if (!address.trim()) {
-      nextErrors.address = tv("addressRequired");
-    }
-
-    if (deliveryChargedNumber < 0) {
-      nextErrors.deliveryCharged = tv("mustBeZeroOrMore");
-    }
-
-    if (deliveryCostNumber < 0) {
-      nextErrors.deliveryCost = tv("mustBeZeroOrMore");
-    }
-
-    if (rows.length === 0) {
-      nextRowErrors[0] = tv("addAtLeastOne");
-    }
-
-    /*
-     * نحسب الكمية المطلوبة لكل product.
-     */
-    const quantityByProduct = new Map<string, number>();
-
-    for (const row of rows) {
-      if (!row.productId) continue;
-
-      const quantity = Number(row.quantity);
-
-      quantityByProduct.set(
-        row.productId,
-        (quantityByProduct.get(row.productId) ?? 0) + quantity,
-      );
-    }
-
-    /*
-     * في Pending order:
-     *
-     * Product.stock حالياً لا يحتوي على الكمية
-     * المحجوزة لهذا الأوردر.
-     *
-     * لذلك نضيف كمية الأوردر القديمة حتى نعرف
-     * الكمية الحقيقية المتاحة للتعديل.
-     *
-     * مثال:
-     * stock = 2
-     * old order = 3
-     *
-     * المتاح فعلياً لهذا التعديل = 5
-     */
-    const oldQuantityByProduct = new Map<string, number>();
-
-    if (order?.status === "Pending") {
-      for (const item of order.items) {
-        const productId = item.productId;
-
-        oldQuantityByProduct.set(
-          productId,
-          (oldQuantityByProduct.get(productId) ?? 0) + item.quantity,
-        );
-      }
-    }
-
-    for (const line of lines) {
-      const { row, product, quantity, unitPrice } = line;
-
-      if (!row.productId || !product) {
-        nextRowErrors[row.id] = tv("selectProduct");
-        continue;
-      }
-
-      if (!row.quantity || quantity <= 0 || !Number.isInteger(quantity)) {
-        nextRowErrors[row.id] = tv("quantityWhole");
-        continue;
-      }
-
-      if (!row.unitPrice || unitPrice <= 0) {
-        nextRowErrors[row.id] = tv("unitPricePositive");
-        continue;
-      }
-
-      /*
-       * Cancelled order:
-       * مخزونه أصلاً رجع، لذلك نستخدم stock مباشرة.
-       *
-       * Pending order:
-       * نضيف كمية الأوردر القديمة للمخزون المتاح.
-       */
-      const availableStock =
-        order?.status === "Pending"
-          ? product.stock + (oldQuantityByProduct.get(row.productId) ?? 0)
-          : product.stock;
-
-      const requestedQuantity = quantityByProduct.get(row.productId) ?? 0;
-
-      if (requestedQuantity > availableStock) {
-        nextRowErrors[row.id] = tv("onlyAvailable", {
-          count: formatNumber(availableStock, locale),
-          name: product.name,
-        });
-      }
-    }
-
-    setErrors(nextErrors);
-    setRowErrors(nextRowErrors);
-
+  if (orderQuery.isError || productsQuery.isError) {
     return (
-      Object.keys(nextErrors).length === 0 &&
-      Object.keys(nextRowErrors).length === 0
+      <ErrorState
+        description={te("fetchOrder")}
+        onRetry={() => {
+          void orderQuery.refetch();
+          void productsQuery.refetch();
+        }}
+      />
+    );
+  }
+  if (orderQuery.isPending || productsQuery.isPending) {
+    return <div className="h-72 animate-pulse rounded-xl bg-muted" />;
+  }
+  if (!order) {
+    return <ErrorState description={t("notFound")} />;
+  }
+  const currentOrder = order;
+  if (currentOrder.status !== "pending") {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={t("title")} description={t("description")} />
+        <Card>
+          <CardHeader>
+            <CardTitle>{ti("orderEditUnavailableTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              {ti("orderEditUnavailable")}
+            </p>
+            <Button variant="outline" render={<Link href="/orders" />}>
+              {t("backToOrders")}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
-  /*
-   * --------------------------------------------------------------------------
-   * Submit
-   * --------------------------------------------------------------------------
-   */
+  const currentLines =
+    lines ??
+    currentOrder.items.map((item, index) => ({
+      key: item.id ?? index,
+      productId: String(item.productId),
+      quantity: String(item.quantity),
+      unitSalePrice: String(item.unitSalePrice),
+    }));
+
+  function updateLine(key: number, patch: Partial<OrderLine>) {
+    setLines((current) =>
+      (current ?? currentLines).map((line) =>
+        line.key === key ? { ...line, ...patch } : line,
+      ),
+    );
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (!validate()) return;
-
-    updateOrderMutation.mutate({
-      customer: customer.trim(),
-      orderId: externalOrderId.trim(),
-      phone: phone.trim(),
-      address: address.trim(),
-
-      items: rows.map((row) => ({
-        productId: row.productId,
-        quantity: Number(row.quantity),
-        unitPrice: Number(row.unitPrice),
-      })),
-
-      deliveryCharged: deliveryChargedNumber,
-
-      deliveryCost: deliveryCostNumber,
+    const items: OrderItemInput[] = currentLines.map((line) => ({
+      productId: Number(line.productId),
+      quantity: Number(line.quantity),
+      unitSalePrice: Number(line.unitSalePrice),
+    }));
+    const selectedAdId =
+      adId === undefined
+        ? currentOrder.adId
+        : adId
+          ? Number(adId)
+          : null;
+    mutation.mutate({
+      customerName: customerName ?? currentOrder.customerName,
+      orderId: orderId ?? currentOrder.orderId,
+      phone: phone ?? currentOrder.phone,
+      address: address ?? currentOrder.address,
+      deliveryCost: Number(deliveryCost ?? currentOrder.deliveryCost),
+      deliveryCharged: Number(deliveryCharged ?? currentOrder.deliveryCharged),
+      ...(typeof selectedAdId === "number" ? { adId: selectedAdId } : {}),
+      isPaymentReceived: isPaymentReceived ?? currentOrder.isPaymentReceived,
+      items,
     });
   }
 
-  /*
-   * --------------------------------------------------------------------------
-   * Loading / error
-   * --------------------------------------------------------------------------
-   */
-
-  if (isOrderLoading || isProductsLoading) {
-    return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{tOrders("loading")}</p>
-      </div>
-    );
-  }
-
-  if (isOrderError || !order) {
-    return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-lg font-semibold">{t("notFound")}</h2>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("notFoundDescription")}
-          </p>
-
-          <Button className="mt-4" onClick={() => router.push("/orders")}>
-            {t("backToOrders")}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-
+  const availableProducts = productsQuery.data.filter(
+    (product) =>
+      product.isAvailable ||
+      currentOrder.items.some((item) => item.productId === product.id),
+  );
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      className="space-y-6"
-    >
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Button
-            variant="ghost"
-            className="mb-2 -ms-2"
-            onClick={() => router.push("/orders")}
-          >
-            <ArrowLeft className="size-4 rtl:-scale-x-100" />
+    <div className="space-y-6">
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        actions={
+          <Button variant="outline" render={<Link href="/orders" />}>
             {t("backToOrders")}
           </Button>
-
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {t("title")}
-          </h1>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("description")}
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit}>
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          {/* Main */}
-          <div className="space-y-6">
-            {/* Customer */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("orderInformation")}</CardTitle>
-              </CardHeader>
-
-              <CardContent className="space-y-5">
-                <div className="space-y-2">
-                  <label htmlFor="customer" className="text-sm font-medium">
-                    {tf("customerName")}
-                  </label>
-
-                  <Input
-                    id="customer"
-                    value={customer}
-                    onChange={(event) => setCustomer(event.target.value)}
-                    placeholder={tf("customerNamePlaceholder")}
-                  />
-
-                  {errors.customer && (
-                    <p className="text-xs text-destructive">
-                      {errors.customer}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="phone" className="text-sm font-medium">
-                    {tf("phone")}
-                  </label>
-
-                  <Input
-                    id="phone"
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
-                    placeholder={tf("phonePlaceholder")}
-                  />
-
-                  {errors.phone && (
-                    <p className="text-xs text-destructive">{errors.phone}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="orderId" className="text-sm font-medium">
-                    {tf("orderId")}
-                  </label>
-                  <Input
-                    id="orderId"
-                    value={externalOrderId}
-                    maxLength={10}
-                    onChange={(event) =>
-                      setExternalOrderId(event.target.value)
-                    }
-                    required
-                  />
-                  {errors.orderId && (
-                    <p className="text-xs text-destructive">{errors.orderId}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="address" className="text-sm font-medium">
-                    {tf("address")}
-                  </label>
-                  <Input
-                    id="address"
-                    value={address}
-                    onChange={(event) => setAddress(event.target.value)}
-                    required
-                  />
-                  {errors.address && (
-                    <p className="text-xs text-destructive">{errors.address}</p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Products */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <CardTitle>{tf("products")}</CardTitle>
-
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {t("productsDescription")}
-                    </p>
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={addRow}
-                  >
-                    <Plus className="size-4" />
-                    {tf("add")}
-                  </Button>
-                </div>
-              </CardHeader>
-
-              <CardContent className="space-y-4">
-                {rows.map((row, index) => {
-                  const product = products.find(
-                    (item) => item._id === row.productId,
-                  );
-
-                  return (
-                    <div key={row.id} className="rounded-lg border p-4">
-                      <div className="mb-4 flex items-center justify-between">
-                        <span className="text-sm font-medium">
-                          {tf("productNumber", { number: index + 1 })}
-                        </span>
-
-                        {rows.length > 1 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => removeRow(row.id)}
-                            aria-label={tf("productNumber", {
-                              number: index + 1,
-                            })}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        )}
-                      </div>
-
-                      <div className="space-y-5">
-                        <div className="space-y-2">
-                          <label className="text-sm font-medium">
-                            {tf("product")}
-                          </label>
-
-                          <Select
-                            value={row.productId}
-                            onValueChange={(value) =>
-                              handleProductChange(row.id, value ?? "")
-                            }
-                          >
-                            <SelectTrigger aria-invalid={!!rowErrors[row.id]}>
-                              <SelectValue
-                                placeholder={tf("selectProduct")}
-                              >
-                                {product?.name}
-                              </SelectValue>
-                            </SelectTrigger>
-
-                            <SelectContent>
-                              {products.map((item) => {
-                                /*
-                                 * Pending order may have stock = 0
-                                 * because this order itself owns
-                                 * the reserved stock.
-                                 *
-                                 * لذلك المنتج الحالي يبقى selectable.
-                                 */
-                                const isCurrentProduct =
-                                  item._id === row.productId;
-
-                                const hasOldQuantity =
-                                  order.status === "Pending" &&
-                                  order.items.some(
-                                    (orderItem) =>
-                                      orderItem.productId === item._id,
-                                  );
-
-                                const disabled =
-                                  item.stock === 0 &&
-                                  !isCurrentProduct &&
-                                  !hasOldQuantity;
-
-                                return (
-                                  <SelectItem
-                                    key={item._id}
-                                    value={item._id}
-                                    disabled={disabled}
-                                  >
-                                    {item.name} — {formatCurrency(item.price, locale)}
-                                  </SelectItem>
-                                );
-                              })}
-                            </SelectContent>
-                          </Select>
-
-                          {product && (
-                            <p className="text-xs text-muted-foreground">
-                              {t("currentStock", {
-                                count: formatNumber(product.stock, locale),
-                              })}
-                            </p>
-                          )}
-
-                          {rowErrors[row.id] && (
-                            <p className="text-xs text-destructive">
-                              {rowErrors[row.id]}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="grid gap-5 sm:grid-cols-2">
-                          <div className="space-y-2">
-                            <label
-                              htmlFor={`quantity-${row.id}`}
-                              className="text-sm font-medium"
-                            >
-                              {tf("quantity")}
-                            </label>
-
-                            <Input
-                              id={`quantity-${row.id}`}
-                              type="number"
-                              min="1"
-                              step="1"
-                              value={row.quantity}
-                              onChange={(event) =>
-                                updateRow(row.id, {
-                                  quantity: event.target.value,
-                                })
-                              }
-                            />
-                          </div>
-
-                          <div className="space-y-2">
-                            <label
-                              htmlFor={`unit-price-${row.id}`}
-                              className="text-sm font-medium"
-                            >
-                              {tf("sellingPrice")}
-                            </label>
-
-                            <Input
-                              id={`unit-price-${row.id}`}
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={row.unitPrice}
-                              onChange={(event) =>
-                                updateRow(row.id, {
-                                  unitPrice: event.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {rows.length === 0 && (
-                  <div className="rounded-lg border border-dashed p-6 text-center">
-                    <p className="text-sm text-muted-foreground">
-                      {t("noProducts")}
-                    </p>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="mt-3"
-                      onClick={addRow}
-                    >
-                      <Plus className="size-4" />
-                      {tp("add")}
-                    </Button>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Delivery */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{tf("delivery")}</CardTitle>
-
-                <p className="text-sm text-muted-foreground">
-                  {tf("deliveryDescription")}
-                </p>
-              </CardHeader>
-
-              <CardContent>
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="deliveryCharged"
-                      className="text-sm font-medium"
-                    >
-                      {t("deliveryCharged")}
-                    </label>
-
-                    <Input
-                      id="deliveryCharged"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={deliveryCharged}
-                      onChange={(event) =>
-                        setDeliveryCharged(event.target.value)
-                      }
-                    />
-
-                    {errors.deliveryCharged && (
-                      <p className="text-xs text-destructive">
-                        {errors.deliveryCharged}
-                      </p>
-                    )}
-
-                    <p className="text-xs text-muted-foreground">
-                      {t("deliveryChargedHint")}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="deliveryCost"
-                      className="text-sm font-medium"
-                    >
-                      {t("deliveryCost")}
-                    </label>
-
-                    <Input
-                      id="deliveryCost"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={deliveryCost}
-                      onChange={(event) => setDeliveryCost(event.target.value)}
-                    />
-
-                    {errors.deliveryCost && (
-                      <p className="text-xs text-destructive">
-                        {errors.deliveryCost}
-                      </p>
-                    )}
-
-                    <p className="text-xs text-muted-foreground">
-                      {t("deliveryCostHint")}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-
-            {/* Actions */}
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.push("/orders")}
-                disabled={updateOrderMutation.isPending}
+        }
+      />
+      <form className="space-y-6" onSubmit={handleSubmit}>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("orderInformation")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-2 text-sm font-medium">
+              <span>{ti("customerName")}</span>
+              <Input value={customerName ?? currentOrder.customerName} onChange={(event) => setCustomerName(event.target.value)} maxLength={150} required />
+            </label>
+            <label className="space-y-2 text-sm font-medium">
+              <span>{ti("orderId")}</span>
+              <Input value={orderId ?? currentOrder.orderId} onChange={(event) => setOrderId(event.target.value)} maxLength={10} required />
+            </label>
+            <label className="space-y-2 text-sm font-medium">
+              <span>{ti("phone")}</span>
+              <Input value={phone ?? currentOrder.phone} onChange={(event) => setPhone(event.target.value)} maxLength={30} required />
+            </label>
+            <label className="space-y-2 text-sm font-medium">
+              <span>{ti("address")}</span>
+              <Input value={address ?? currentOrder.address} onChange={(event) => setAddress(event.target.value)} required />
+            </label>
+            <label className="space-y-2 text-sm font-medium">
+              <span>{ti("adId")}</span>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={adId ?? (currentOrder.adId ? String(currentOrder.adId) : "")}
+                onChange={(event) => setAdId(event.target.value)}
+                disabled={adsQuery.isPending || adsQuery.isError}
               >
-                {tf("cancel")}
-              </Button>
+                <option value="" disabled={Boolean(currentOrder.adId)}>
+                  {ti("noLinkedAd")}
+                </option>
+                {currentOrder.adId && !adsQuery.data?.some((ad) => ad.id === currentOrder.adId) && (
+                  <option value={currentOrder.adId}>#{currentOrder.adId}</option>
+                )}
+                {adsQuery.data?.map((ad) => (
+                  <option key={ad.id} value={ad.id}>#{ad.id}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-3 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={isPaymentReceived ?? currentOrder.isPaymentReceived}
+                onChange={(event) => setIsPaymentReceived(event.target.checked)}
+              />
+              {ti("paymentReceived")}
+            </label>
+          </CardContent>
+        </Card>
 
-              <Button type="submit" disabled={updateOrderMutation.isPending}>
-                <Save className="size-4" />
-
-                {updateOrderMutation.isPending
-                  ? tc("saving")
-                  : tf("saveChanges")}
-              </Button>
-            </div>
-          </div>
-
-          {/* Summary */}
-          <Card className="h-fit">
-            <CardHeader>
-              <CardTitle>{tf("summary")}</CardTitle>
-            </CardHeader>
-
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">{t("status")}</span>
-
-                <span className="font-medium">
-                  {
-                    {
-                      Pending: tStatus("pending"),
-                      Delivered: tStatus("delivered"),
-                      Cancelled: tStatus("cancelled"),
-                    }[order.status]
-                  }
-                </span>
-              </div>
-
-              {validLines.map((line) => (
-                <div key={line.row.id} className="space-y-2 border-t pt-3">
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-muted-foreground">
-                      {line.product?.name}
-                    </span>
-
-                    <span className="font-medium tabular-nums">
-                      × {formatNumber(line.quantity, locale)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      {t("unitPrice")}
-                    </span>
-
-                    <span className="font-medium tabular-nums">
-                      {formatCurrency(line.unitPrice, locale)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      {t("subtotal")}
-                    </span>
-
-                    <span className="font-medium tabular-nums">
-                      {formatCurrency(line.quantity * line.unitPrice, locale)}
-                    </span>
-                  </div>
-                </div>
-              ))}
-
-              <div className="border-t pt-4">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">
-                    {t("deliveryCharged")}
-                  </span>
-
-                  <span className="font-medium tabular-nums">
-                    {formatCurrency(deliveryChargedNumber, locale)}
-                  </span>
-                </div>
-
-                <div className="mt-2 flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">
-                    {t("deliveryCost")}
-                  </span>
-
-                  <span className="font-medium tabular-nums">
-                    {formatCurrency(deliveryCostNumber, locale)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="border-t pt-4">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">{tf("total")}</span>
-
-                  <span className="text-xl font-semibold tabular-nums">
-                    {formatCurrency(total, locale)}
-                  </span>
-                </div>
-
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    {t("profit")}
-                  </span>
-
-                  <span
-                    className={
-                      profit < 0
-                        ? "text-lg font-semibold text-destructive tabular-nums"
-                        : "text-lg font-semibold text-success tabular-nums"
-                    }
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("productsDescription")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {currentLines.map((line, index) => (
+              <div key={line.key} className="grid gap-3 rounded-md border p-4 sm:grid-cols-3">
+                <label className="space-y-2 text-sm font-medium">
+                  <span>{t("itemNumber", { number: index + 1 })}</span>
+                  <select
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    value={line.productId}
+                    onChange={(event) => updateLine(line.key, { productId: event.target.value })}
+                    required
                   >
-                    {formatCurrency(profit, locale)}
-                  </span>
-                </div>
+                    <option value="">{ti("selectProduct")}</option>
+                    {availableProducts.map((product) => (
+                      <option key={product.id} value={product.id}>{product.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-2 text-sm font-medium">
+                  <span>{ti("quantity")}</span>
+                  <Input type="number" min="1" step="1" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} required />
+                </label>
+                <label className="space-y-2 text-sm font-medium">
+                  <span>{t("unitPrice")}</span>
+                  <Input type="number" min="0" step="0.01" value={line.unitSalePrice} onChange={(event) => updateLine(line.key, { unitSalePrice: event.target.value })} required />
+                </label>
               </div>
-            </CardContent>
-          </Card>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setLines([
+                  ...currentLines,
+                  {
+                    key: Math.max(...currentLines.map((line) => line.key), 0) + 1,
+                    productId: "",
+                    quantity: "1",
+                    unitSalePrice: "",
+                  },
+                ])
+              }
+            >
+              {t("addItem")}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{ti("delivery")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-2 text-sm font-medium">
+              <span>{ti("deliveryCharged")}</span>
+              <Input type="number" min="0" step="0.01" value={deliveryCharged ?? currentOrder.deliveryCharged} onChange={(event) => setDeliveryCharged(event.target.value)} />
+            </label>
+            <label className="space-y-2 text-sm font-medium">
+              <span>{ti("deliveryCost")}</span>
+              <Input type="number" min="0" step="0.01" value={deliveryCost ?? currentOrder.deliveryCost} onChange={(event) => setDeliveryCost(event.target.value)} />
+            </label>
+          </CardContent>
+        </Card>
+        <div className="flex justify-end gap-3">
+          <Button type="button" variant="outline" onClick={() => router.push("/orders")} disabled={mutation.isPending}>
+            {ti("cancel")}
+          </Button>
+          <Button type="submit" disabled={mutation.isPending}>
+            {mutation.isPending ? ti("saving") : ti("saveChanges")}
+          </Button>
         </div>
       </form>
-    </motion.div>
+    </div>
   );
 }

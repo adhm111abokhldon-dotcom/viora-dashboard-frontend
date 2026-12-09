@@ -10,16 +10,16 @@ import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import PurchaseForm from "@/components/PurchaseForm";
 import {
-  getBackendProducts,
-  getPurchaseById,
+  getProducts,
+  getPurchase,
   updatePurchase,
-  type CreatePurchaseData,
-  type UpdatePurchaseData,
+  type CreatePurchaseInput,
+  type UpdatePurchaseInput,
 } from "@/lib/api";
 import { useAppToast } from "@/lib/toast";
 
-function toUpdateData(data: CreatePurchaseData): UpdatePurchaseData {
-  const items: UpdatePurchaseData["items"] = [];
+function toUpdateData(data: CreatePurchaseInput): UpdatePurchaseInput {
+  const items: UpdatePurchaseInput["items"] = [];
   for (const item of data.items) {
     if (item.productId === undefined) {
       throw new Error("New products cannot be added when editing a purchase.");
@@ -51,18 +51,18 @@ export default function EditPurchasePage() {
 
   const purchaseQuery = useQuery({
     queryKey: ["purchase", id],
-    queryFn: () => getPurchaseById(id),
+    queryFn: () => getPurchase(id),
     enabled: Number.isInteger(id) && id > 0,
     staleTime: 60_000,
   });
   const productsQuery = useQuery({
-    queryKey: ["products", "backend-list"],
-    queryFn: () => getBackendProducts(),
+    queryKey: ["products"],
+    queryFn: () => getProducts(),
     staleTime: 5 * 60 * 1000,
   });
 
   const mutation = useMutation({
-    mutationFn: (data: CreatePurchaseData) =>
+    mutationFn: (data: CreatePurchaseInput) =>
       updatePurchase(id, toUpdateData(data)),
     onSuccess: async () => {
       toast.success("purchaseUpdated");

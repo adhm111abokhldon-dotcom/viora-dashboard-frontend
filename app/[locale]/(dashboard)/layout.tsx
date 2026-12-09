@@ -121,6 +121,16 @@ function getBreadcrumbs(pathname: string, t: (key: string) => string) {
     return breadcrumbs;
   }
 
+  if (pathname === "/inventory") {
+    breadcrumbs.push({
+      key: "inventory",
+      label: t("inventory"),
+      href: "/inventory",
+    });
+
+    return breadcrumbs;
+  }
+
   if (pathname === "/orders") {
     breadcrumbs.push({
       key: "orders",
@@ -192,6 +202,23 @@ function getBreadcrumbs(pathname: string, t: (key: string) => string) {
     return breadcrumbs;
   }
 
+  if (/^\/orders\/[^/]+$/.test(pathname)) {
+    breadcrumbs.push(
+      {
+        key: "orders",
+        label: t("orders"),
+        href: "/orders",
+      },
+      {
+        key: "order-detail",
+        label: t("orderDetail"),
+        href: "",
+      },
+    );
+
+    return breadcrumbs;
+  }
+
   if (/^\/orders\/[^/]+\/edit$/.test(pathname)) {
     breadcrumbs.push(
       {
@@ -246,6 +273,23 @@ function getBreadcrumbs(pathname: string, t: (key: string) => string) {
       {
         key: "campaign-details",
         label: t("campaignDetails"),
+        href: "",
+      },
+    );
+
+    return breadcrumbs;
+  }
+
+  if (/^\/advertising\/[^/]+$/.test(pathname)) {
+    breadcrumbs.push(
+      {
+        key: "advertising",
+        label: t("advertising"),
+        href: "/advertising",
+      },
+      {
+        key: "ad-performance",
+        label: t("adPerformance"),
         href: "",
       },
     );

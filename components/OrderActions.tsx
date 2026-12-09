@@ -21,22 +21,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
 import { Link } from "@/i18n/navigation";
-import type { Order, OrderStatus } from "@/lib/api";
-import { orderStatusText as statusStyles } from "@/lib/status";
-
-type OrderActionsProps = {
-  order: Order;
-  onStatusChange: (orderId: string, status: OrderStatus) => void;
-  isUpdatingStatus: boolean;
-};
+import type { Order } from "@/lib/api";
+import { orderStatusText } from "@/lib/status";
 
 export default function OrderActions({
   order,
-  onStatusChange,
-  isUpdatingStatus,
-}: OrderActionsProps) {
+  isUpdating,
+  onDeliver,
+  onCancel,
+}: {
+  order: Order;
+  isUpdating: boolean;
+  onDeliver: (id: number) => void;
+  onCancel: (id: number) => void;
+}) {
   const t = useTranslations("orders.actions");
   const tc = useTranslations("common");
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -50,41 +49,41 @@ export default function OrderActions({
               variant="ghost"
               size="icon"
               className="size-8"
-              aria-label={t("aria", { id: order.orderNumber ?? "—" })}
-              disabled={isUpdatingStatus}
+              aria-label={t("aria", { id: order.orderNumber })}
+              disabled={isUpdating}
             />
           }
         >
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
-
         <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem render={<Link href={`/orders/${order._id}/edit`} />}>
+          <DropdownMenuItem
+            render={<Link href={`/orders/${order.id}/edit`} />}
+          >
             {t("edit")}
           </DropdownMenuItem>
-
-          {order.status === "Pending" && (
+          {order.status === "pending" && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                disabled={isUpdatingStatus}
-                onClick={() => onStatusChange(order._id, "Delivered")}
+                disabled={isUpdating}
+                onClick={() => onDeliver(order.id)}
               >
-                <CheckCircle2 className={`size-4 ${statusStyles.Delivered}`} />
+                <CheckCircle2
+                  className={`size-4 ${orderStatusText.delivered}`}
+                />
                 {t("markDelivered")}
               </DropdownMenuItem>
-
               <DropdownMenuItem
-                disabled={isUpdatingStatus}
+                disabled={isUpdating}
                 onClick={() => setCancelOpen(true)}
               >
-                <XCircle className={`size-4 ${statusStyles.Cancelled}`} />
+                <XCircle className={`size-4 ${orderStatusText.cancelled}`} />
                 {t("cancel")}
               </DropdownMenuItem>
             </>
           )}
-
-          {order.status === "Cancelled" && (
+          {order.status !== "pending" && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled>{t("noChanges")}</DropdownMenuItem>
@@ -103,15 +102,15 @@ export default function OrderActions({
           </DialogHeader>
           <DialogFooter>
             <DialogClose
-              render={<Button variant="outline" disabled={isUpdatingStatus} />}
+              render={<Button variant="outline" disabled={isUpdating} />}
             >
               {tc("cancel")}
             </DialogClose>
             <Button
               variant="destructive"
-              disabled={isUpdatingStatus}
+              disabled={isUpdating}
               onClick={() => {
-                onStatusChange(order._id, "Cancelled");
+                onCancel(order.id);
                 setCancelOpen(false);
               }}
             >
