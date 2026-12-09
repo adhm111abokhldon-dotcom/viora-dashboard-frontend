@@ -49,7 +49,7 @@ export default function OrderActions({
               variant="ghost"
               size="icon"
               className="size-8"
-              aria-label={t("aria", { id: order.orderNumber })}
+              aria-label={t("aria", { id: order.orderNumber ?? `ORD-${order.id}` })}
               disabled={isUpdating}
             />
           }

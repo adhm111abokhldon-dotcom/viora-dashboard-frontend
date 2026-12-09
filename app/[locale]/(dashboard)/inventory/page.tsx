@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,12 +15,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getInventory, getProducts } from "@/lib/api";
-import { formatNumber } from "@/lib/format";
 
 export default function InventoryPage() {
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
-  const locale = useLocale();
 
   const productsQuery = useQuery({
     queryKey: ["products"],
@@ -80,7 +78,6 @@ export default function InventoryPage() {
                   <TableRow>
                     <TableHead>{ti("productName")}</TableHead>
                     <TableHead>{ti("productId")}</TableHead>
-                    <TableHead>{ti("stockQuantity")}</TableHead>
                     <TableHead>{ti("availability")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -89,9 +86,6 @@ export default function InventoryPage() {
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell>{product.id}</TableCell>
-                      <TableCell>
-                        {formatNumber(product.stockQuantity, locale as "en" | "ar")}
-                      </TableCell>
                       <TableCell>
                         {product.isAvailable ? ti("available") : ti("unavailable")}
                       </TableCell>

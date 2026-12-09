@@ -1,5 +1,13 @@
 # Backend handoff
 
+## Source-verified status
+
+This file was rechecked against `viora-store-backend` commit `14c1198a`
+(2026-12-09). Backend source confirms that ad names exist as `adName`, orders
+expose an `ad` relation and item `productName` snapshots, purchase totals and
+`invoiceImageUrl` are real fields, and the inventory controller returns only
+`{}`. The following frontend-blocking gaps remain.
+
 This handoff records API gaps found while implementing the frontend against
 `API_DOCUMENTATION.md`. No backend code or production data was changed. The
 backend was unavailable for runtime response inspection, so undocumented DTO

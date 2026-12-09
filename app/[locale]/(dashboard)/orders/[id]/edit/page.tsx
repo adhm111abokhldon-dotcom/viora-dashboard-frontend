@@ -148,7 +148,7 @@ export default function EditOrderPage() {
     }));
     const selectedAdId =
       adId === undefined
-        ? currentOrder.adId
+        ? (currentOrder.ad?.id ?? currentOrder.adId)
         : adId
           ? Number(adId)
           : null;
@@ -208,21 +208,21 @@ export default function EditOrderPage() {
               <span>{ti("adId")}</span>
               <select
                 className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={adId ?? (currentOrder.adId ? String(currentOrder.adId) : "")}
+                value={adId ?? (currentOrder.ad?.id ?? currentOrder.adId ? String(currentOrder.ad?.id ?? currentOrder.adId) : "")}
                 onChange={(event) => setAdId(event.target.value)}
                 disabled={adsQuery.isPending || adsQuery.isError}
               >
-                <option value="" disabled={Boolean(currentOrder.adId)}>
+                <option value="" disabled={Boolean(currentOrder.ad?.id ?? currentOrder.adId)}>
                   {ti("noLinkedAd")}
                 </option>
-                {currentOrder.adId && !adsQuery.data?.some((ad) => ad.id === currentOrder.adId) && (
-                  <option value={currentOrder.adId}>
-                    {ti("adDetailsTitle", { id: currentOrder.adId })}
+                {(currentOrder.ad?.id ?? currentOrder.adId) && !adsQuery.data?.some((ad) => ad.id === (currentOrder.ad?.id ?? currentOrder.adId)) && (
+                  <option value={String(currentOrder.ad?.id ?? currentOrder.adId)}>
+                    {currentOrder.ad?.adName ?? ti("adDetailsTitle", { id: (currentOrder.ad?.id ?? currentOrder.adId) ?? 0 })}
                   </option>
                 )}
                 {adsQuery.data?.map((ad) => (
                   <option key={ad.id} value={ad.id}>
-                    {ad.externalAdId || ti("adDetailsTitle", { id: ad.id })}
+                    {ad.adName || ad.externalAdId || ti("adDetailsTitle", { id: ad.id })}
                   </option>
                 ))}
               </select>

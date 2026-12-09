@@ -111,9 +111,9 @@ export type PaginationMeta = {
 };
 
 export type ProductImage = {
-  id: number;
-  type: "main" | "detail" | "feedback";
-  sortOrder: number;
+  id?: number;
+  type?: "main" | "detail" | "feedback";
+  sortOrder?: number;
 };
 
 export type Product = {
@@ -122,10 +122,10 @@ export type Product = {
   productNumber?: string | null;
   brand?: string | null;
   slug: string;
-  costPrice: number | string;
+  costPrice?: number | string;
   defaultSalePrice: number | string;
-  stockQuantity: number;
-  isVisible: boolean;
+  stockQuantity?: number;
+  isVisible?: boolean;
   isAvailable: boolean;
   shortDescription?: string | null;
   description?: string | null;
@@ -134,7 +134,21 @@ export type Product = {
   howToUse?: string | null;
   size?: number | null;
   sizeUnit?: string | null;
-  images: ProductImage[];
+  images: Array<string | ProductImage>;
+};
+
+export type ProductListResponse = {
+  data: Product[];
+  meta: PaginationMeta;
+};
+
+export type ProductFilters = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  brand?: string;
+  isAvailable?: boolean;
+  isVisible?: boolean;
 };
 
 export type ProductUpdateInput = {
@@ -167,8 +181,30 @@ export type ProductUpdateInput = {
   };
 };
 
+export async function getProductPage(
+  filters: ProductFilters = {},
+): Promise<ProductListResponse> {
+  return request<ProductListResponse>(
+    `/products${queryString({
+      page: filters.page,
+      limit: filters.limit,
+      search: filters.search,
+      brand: filters.brand,
+      isAvailable:
+        filters.isAvailable === undefined
+          ? undefined
+          : String(filters.isAvailable),
+      isVisible:
+        filters.isVisible === undefined
+          ? undefined
+          : String(filters.isVisible),
+    })}`,
+  );
+}
+
 export async function getProducts(): Promise<Product[]> {
-  return getArrayResponse<Product>(await request<unknown>("/products"), "products");
+  const page = await getProductPage({ page: 1, limit: 100 });
+  return page.data;
 }
 
 export async function searchProducts(name: string): Promise<Product[]> {
@@ -208,6 +244,7 @@ export type OrderStatus = "pending" | "delivered" | "cancelled";
 export type OrderItem = {
   id?: number;
   productId: number;
+  productName?: string | null;
   quantity: number;
   unitSalePrice: number | string;
   unitCost: number | string;
@@ -217,13 +254,14 @@ export type OrderItem = {
 export type Order = {
   id: number;
   orderId: string;
-  orderNumber: number;
+  orderNumber: string | null;
   customerName: string;
   phone: string;
   address: string;
   status: OrderStatus;
   deliveryCost: number | string;
   deliveryCharged: number | string;
+  ad?: { id: number; adName?: string | null; externalAdId?: string | null } | null;
   adId?: number | null;
   isPaymentReceived: boolean;
   items: OrderItem[];
@@ -272,14 +310,16 @@ export type UpdateOrderInput = Partial<CreateOrderInput> & {
 export async function getOrders(
   filters: OrderFilters = {},
 ): Promise<OrderListResponse> {
+  const endDate = filters.to ? `${filters.to}T23:59:59.999Z` : undefined;
+  const startDate = filters.from ? `${filters.from}T00:00:00.000Z` : undefined;
   return request<OrderListResponse>(
     `/orders${queryString({
       page: filters.page,
       limit: filters.limit,
       status: filters.status,
       search: filters.search,
-      from: filters.from,
-      to: filters.to,
+      from: startDate,
+      to: endDate,
       adId: filters.adId,
       isPaymentReceived:
         filters.isPaymentReceived === undefined
@@ -328,10 +368,14 @@ export type PurchaseItem = {
 
 export type Purchase = {
   id: number;
+  purchaseNumber?: string | null;
   supplierName: string;
   purchaseDate: string;
   notes?: string | null;
+  productsCost?: number | string;
   deliveryCost: number | string;
+  totalCost?: number | string;
+  invoiceImageUrl?: string | null;
   invoice?: string | null;
   items: PurchaseItem[];
   createdAt?: string;
@@ -430,7 +474,14 @@ export async function deletePurchase(id: number): Promise<void> {
 
 export type Ad = {
   id: number;
+  adName?: string | null;
   externalAdId?: string | null;
+  campaignId?: string | null;
+  campaignName?: string | null;
+  adSetId?: string | null;
+  adSetName?: string | null;
+  status?: "active" | "inactive" | "cancelled";
+  isActive?: boolean;
   totalSpend?: number | string | null;
   windsorAdvertisingSpend?: number | string | null;
   advertisingSpendCoverage?: number | string | null;

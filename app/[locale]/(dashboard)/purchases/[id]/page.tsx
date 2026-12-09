@@ -156,11 +156,11 @@ export default function PurchaseDetailPage() {
               <p className="mt-1 font-medium">{purchase.notes}</p>
             </div>
           )}
-          {purchase.invoice && (
+          {(purchase.invoiceImageUrl ?? purchase.invoice) && (
             <div>
               <p className="text-sm text-muted-foreground">{t("invoice")}</p>
               <a
-                href={purchase.invoice}
+                href={(purchase.invoiceImageUrl ?? purchase.invoice)!}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-1 inline-flex font-medium text-primary underline-offset-4 hover:underline"

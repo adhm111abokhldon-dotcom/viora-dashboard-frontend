@@ -187,7 +187,7 @@ export default function NewOrderPage() {
                 <option value="">{ti("noLinkedAd")}</option>
                 {adsQuery.data?.map((ad) => (
                   <option key={ad.id} value={ad.id}>
-                    {ad.externalAdId || ti("adDetailsTitle", { id: ad.id })}
+                    {ad.adName || ad.externalAdId || ti("adDetailsTitle", { id: ad.id })}
                   </option>
                 ))}
               </select>
@@ -223,7 +223,7 @@ export default function NewOrderPage() {
                     <option value="">{t("selectProduct")}</option>
                     {availableProducts.map((product) => (
                       <option key={product.id} value={product.id}>
-                        {product.name} · {t("availableStock", { count: product.stockQuantity })}
+                        {product.name} · {t("availableStock", { count: product.stockQuantity ?? 0 })}
                       </option>
                     ))}
                   </select>

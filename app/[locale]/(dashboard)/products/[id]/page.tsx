@@ -65,15 +65,15 @@ export default function ProductDetailPage() {
           />
           <Detail
             label={ti("costPrice")}
-            value={formatCurrency(Number(product.costPrice), locale as "en" | "ar")}
+            value="—"
           />
           <Detail
             label={ti("stock")}
-            value={formatNumber(product.stockQuantity, locale as "en" | "ar")}
+            value="—"
           />
           <Detail
             label={ti("visibility")}
-            value={product.isVisible ? ti("visible") : ti("hidden")}
+            value="—"
           />
           <Detail
             label={ti("availability")}
@@ -109,13 +109,19 @@ export default function ProductDetailPage() {
         <CardContent className="pt-5">
           {product.images.length ? (
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {product.images.map((image) => (
-                <li key={image.id} className="rounded-md border p-3 text-sm">
-                  {ti("imageRecord", {
-                    id: image.id,
-                    type: image.type,
-                    order: image.sortOrder,
-                  })}
+              {product.images.map((image, index) => (
+                <li key={typeof image === "string" ? image : (image.id ?? index)} className="rounded-md border p-3 text-sm">
+                  {typeof image === "string" ? (
+                    <a href={image} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                      {ti("image")} #{formatNumber(index + 1, locale as "en" | "ar")}
+                    </a>
+                  ) : (
+                    ti("imageRecord", {
+                      id: image.id ?? index + 1,
+                      type: image.type ?? "detail",
+                      order: image.sortOrder ?? index,
+                    })
+                  )}
                 </li>
               ))}
             </ul>

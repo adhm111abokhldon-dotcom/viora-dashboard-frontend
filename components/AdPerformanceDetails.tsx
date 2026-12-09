@@ -317,7 +317,7 @@ export default function AdPerformanceDetails() {
   return (
     <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
-        title={adQuery.data.externalAdId || ti("adRecord")}
+        title={adQuery.data.adName || adQuery.data.externalAdId || ti("adRecord")}
         description={ti("adDetailsTitle", { id })}
         actions={
           <Button variant="outline" render={<Link href="/advertising" />}>
@@ -554,7 +554,8 @@ export default function AdPerformanceDetails() {
                             const source = linkedOrderSource(row);
                             const orderId =
                               positiveInteger(source.id) ??
-                              positiveInteger(source.orderDbId);
+                              positiveInteger(source.orderDbId) ??
+                              positiveInteger(source.orderId);
                             const createdAt = source.createdAt ?? source.date;
                             const status = isOrderStatus(source.status)
                               ? source.status

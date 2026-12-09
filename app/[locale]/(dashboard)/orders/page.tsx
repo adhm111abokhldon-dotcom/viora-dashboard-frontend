@@ -316,7 +316,7 @@ export default function OrdersPage() {
                             href={`/orders/${order.id}`}
                             className="font-medium text-primary hover:underline"
                           >
-                            #{order.orderNumber}
+                            #{order.orderNumber ?? `ORD-${order.id}`}
                           </Link>
                           <div className="text-xs text-muted-foreground">
                             {order.orderId}
@@ -329,7 +329,7 @@ export default function OrdersPage() {
                           </div>
                           <div className="max-w-40 truncate text-xs text-muted-foreground">
                             {order.items
-                              .map((item) => item.product?.name)
+                              .map((item) => item.productName ?? item.product?.name)
                               .filter((name): name is string => Boolean(name))
                               .slice(0, 2)
                               .join(", ") || "—"}
@@ -350,16 +350,16 @@ export default function OrdersPage() {
                           {order.isPaymentReceived ? ti("received") : ti("notReceived")}
                         </TableCell>
                         <TableCell>
-                          {order.adId ? (
+                          {(order.ad?.id ?? order.adId) ? (
                             <div>
                               <Link
-                                href={`/advertising/${order.adId}`}
+                                href={`/advertising/${order.ad?.id ?? order.adId}`}
                                 className="hover:underline"
                               >
-                                {ti("adRecord")}
+                                {order.ad?.adName ?? order.ad?.externalAdId ?? ti("adRecord")}
                               </Link>
                               <p className="text-xs text-muted-foreground">
-                                {ti("adDetailsTitle", { id: formatNumber(order.adId, appLocale) })}
+                                {ti("adDetailsTitle", { id: formatNumber(order.ad?.id ?? order.adId ?? 0, appLocale) })}
                               </p>
                             </div>
                           ) : "—"}
@@ -393,7 +393,7 @@ export default function OrdersPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <Link href={`/orders/${order.id}`} className="font-semibold text-primary hover:underline">
-                            #{order.orderNumber}
+                            #{order.orderNumber ?? `ORD-${order.id}`}
                           </Link>
                           <p className="truncate text-sm">{order.customerName}</p>
                           <p className="mt-1 text-xs text-muted-foreground">{order.phone}</p>
@@ -420,12 +420,12 @@ export default function OrdersPage() {
                         <span>
                           {order.isPaymentReceived ? ti("received") : ti("notReceived")}
                         </span>
-                        {order.adId ? (
+                        {(order.ad?.id ?? order.adId) ? (
                           <div className="text-end">
-                            <Link href={`/advertising/${order.adId}`} className="hover:underline">
-                              {ti("adRecord")}
+                            <Link href={`/advertising/${order.ad?.id ?? order.adId}`} className="hover:underline">
+                              {order.ad?.adName ?? order.ad?.externalAdId ?? ti("adRecord")}
                             </Link>
-                            <p>#{formatNumber(order.adId, appLocale)}</p>
+                            <p>#{formatNumber(order.ad?.id ?? order.adId ?? 0, appLocale)}</p>
                           </div>
                         ) : (
                           <span>—</span>

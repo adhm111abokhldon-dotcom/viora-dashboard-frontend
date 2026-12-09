@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import PageHeader from "@/components/PageHeader";
-import type { Product, ProductImage, ProductUpdateInput } from "@/lib/api";
+import type { Product, ProductUpdateInput } from "@/lib/api";
 import { updateProduct } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { useAppToast } from "@/lib/toast";
@@ -19,7 +19,6 @@ export default function EditProductForm({ product }: { product: Product }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const toast = useAppToast();
-  const [imagesToDelete, setImagesToDelete] = useState<number[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [name, setName] = useState(product.name);
   const [brand, setBrand] = useState(product.brand ?? "");
@@ -39,7 +38,7 @@ export default function EditProductForm({ product }: { product: Product }) {
       : String(product.size),
   );
   const [sizeUnit, setSizeUnit] = useState(product.sizeUnit ?? "");
-  const [isVisible, setIsVisible] = useState(product.isVisible);
+  const [isVisible, setIsVisible] = useState(product.isVisible ?? false);
 
   const mutation = useMutation({
     mutationFn: (input: {
@@ -78,20 +77,9 @@ export default function EditProductForm({ product }: { product: Product }) {
     setFiles(selected);
   }
 
-  function toggleImage(image: ProductImage) {
-    setImagesToDelete((current) =>
-      current.includes(image.id)
-        ? current.filter((id) => id !== image.id)
-        : [...current, image.id],
-    );
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const imageUpdates: NonNullable<ProductUpdateInput["images"]> = {};
-    if (imagesToDelete.length) {
-      imageUpdates.deleteIds = imagesToDelete;
-    }
     if (files.length) {
       imageUpdates.additions = files.map((_, fileIndex) => ({
         fileIndex,
@@ -190,23 +178,20 @@ export default function EditProductForm({ product }: { product: Product }) {
           <CardContent className="space-y-4">
             {product.images.length > 0 && (
               <div className="space-y-2">
-                {product.images.map((image) => (
-                  <label
-                    key={image.id}
-                    className="flex items-center gap-3 rounded-md border p-3 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={imagesToDelete.includes(image.id)}
-                      onChange={() => toggleImage(image)}
-                      disabled={mutation.isPending}
-                    />
-                    {t("imageRecord", {
-                      id: image.id,
-                      type: image.type,
-                      order: image.sortOrder,
-                    })}
-                  </label>
+                {product.images.map((image, index) => (
+                  <div key={typeof image === "string" ? image : (image.id ?? index)} className="rounded-md border p-3 text-sm">
+                    {typeof image === "string" ? (
+                      <a href={image} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                        {t("existingImage")} #{index + 1}
+                      </a>
+                    ) : (
+                      t("imageRecord", {
+                        id: image.id ?? index + 1,
+                        type: image.type ?? "detail",
+                        order: image.sortOrder ?? index,
+                      })
+                    )}
+                  </div>
                 ))}
               </div>
             )}

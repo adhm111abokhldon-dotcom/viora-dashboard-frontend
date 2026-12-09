@@ -426,7 +426,7 @@ export default function DashboardPage() {
                       <TableRow key={order.id}>
                         <TableCell className="font-semibold tabular-nums">
                           <Link href={`/orders/${order.id}`} className="hover:underline">
-                            #{order.orderNumber}
+                            #{order.orderNumber ?? `ORD-${order.id}`}
                           </Link>
                           <div className="text-xs font-normal text-muted-foreground">
                             {formatDate(order.createdAt, locale)}

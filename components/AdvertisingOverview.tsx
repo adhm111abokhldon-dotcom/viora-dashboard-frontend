@@ -69,6 +69,7 @@ type SortKey = "spend" | "costPerDelivered" | "netProfit";
 
 type AdRow = {
   id: number;
+  adName?: string | null;
   externalAdId?: string | null;
   performance?: JsonValue;
 };
@@ -108,6 +109,7 @@ function buildAdRows(ads: Ad[] | undefined, performance: JsonValue[] | undefined
   for (const ad of ads ?? []) {
     rows.set(ad.id, {
       id: ad.id,
+      adName: ad.adName,
       externalAdId: ad.externalAdId,
     });
   }
@@ -120,6 +122,10 @@ function buildAdRows(ads: Ad[] | undefined, performance: JsonValue[] | undefined
     row.performance = entry;
     const record = asRecord(entry);
     const ad = asRecord(record?.ad);
+    const adName = record?.adName ?? ad?.adName;
+    if (typeof adName === "string") {
+      row.adName = adName;
+    }
     const externalAdId = record?.externalAdId ?? ad?.externalAdId;
     if (typeof externalAdId === "string") {
       row.externalAdId = externalAdId;
@@ -225,7 +231,7 @@ export default function AdvertisingOverview() {
   const visibleRows = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     const filtered = adRows.filter((row) =>
-      `${row.id} ${row.externalAdId ?? ""}`.toLocaleLowerCase().includes(query),
+      `${row.id} ${row.adName ?? ""} ${row.externalAdId ?? ""}`.toLocaleLowerCase().includes(query),
     );
     const valueForRow = (row: AdRow) =>
       sortKey === "spend"
@@ -554,7 +560,7 @@ export default function AdvertisingOverview() {
                               href={`/advertising/${row.id}`}
                               className="font-medium text-primary hover:underline"
                             >
-                              {row.externalAdId || ti("adRecord")}
+                              {row.adName || row.externalAdId || ti("adRecord")}
                             </Link>
                             <p className="text-xs text-muted-foreground">
                               {ti("adDetailsTitle", { id: formatNumber(row.id, locale) })}
@@ -595,7 +601,7 @@ export default function AdvertisingOverview() {
                               href={`/advertising/${row.id}`}
                               className="font-semibold text-primary hover:underline"
                             >
-                              {row.externalAdId || ti("adRecord")}
+                              {row.adName || row.externalAdId || ti("adRecord")}
                             </Link>
                             <p className="text-xs text-muted-foreground">
                               {ti("adDetailsTitle", { id: formatNumber(row.id, locale) })}

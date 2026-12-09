@@ -55,7 +55,7 @@ export default function OrderDetailPage() {
   return (
     <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
-        title={ti("orderDetailTitle", { number: order.orderNumber })}
+        title={ti("orderDetailTitle", { number: order.orderNumber ?? `ORD-${order.id}` })}
         description={`${ti("orderId")}: ${order.orderId}`}
         actions={
           <>
@@ -94,16 +94,16 @@ export default function OrderDetailPage() {
           />
           <div className="space-y-1">
             <p className="text-sm text-muted-foreground">{ti("adRecord")}</p>
-            {order.adId ? (
+            {(order.ad?.id ?? order.adId) ? (
               <div>
                 <Link
-                  href={`/advertising/${order.adId}`}
+                  href={`/advertising/${order.ad?.id ?? order.adId}`}
                   className="font-medium text-primary hover:underline"
                 >
-                  {ti("adRecord")}
+                  {order.ad?.adName ?? order.ad?.externalAdId ?? ti("adRecord")}
                 </Link>
                 <p className="text-xs text-muted-foreground">
-                  {ti("adDetailsTitle", { id: numberFormat(order.adId) })}
+                  {ti("adDetailsTitle", { id: numberFormat(order.ad?.id ?? order.adId ?? 0) })}
                 </p>
               </div>
             ) : (
@@ -149,7 +149,7 @@ export default function OrderDetailPage() {
               className="grid gap-3 rounded-md border p-4 sm:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]"
             >
               <div className="font-medium">
-                {item.product?.name ?? ti("productNameUnavailable")}
+                {item.productName ?? item.product?.name ?? ti("productNameUnavailable")}
               </div>
               <Detail label={ti("quantity")} value={numberFormat(item.quantity)} />
               <Detail

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ImageIcon, Package, Plus, Search } from "lucide-react";
@@ -23,7 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Link } from "@/i18n/navigation";
-import { getProducts, type Product } from "@/lib/api";
+import { getProductPage, type Product } from "@/lib/api";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
 const PAGE_SIZE = 10;
@@ -47,36 +47,12 @@ export default function ProductsPage() {
   }, [searchText]);
 
   const query = useQuery({
-    queryKey: ["products"],
-    queryFn: getProducts,
+    queryKey: ["products", { page, limit: PAGE_SIZE, search }],
+    queryFn: () => getProductPage({ page, limit: PAGE_SIZE, search: search || undefined }),
+    placeholderData: (previous) => previous,
   });
-  const products = query.data ?? EMPTY_PRODUCTS;
-  const filteredProducts = useMemo(() => {
-    if (!search) {
-      return products;
-    }
-    return products.filter((product) =>
-      [
-        product.name,
-        product.productNumber,
-        product.brand,
-        product.slug,
-        product.shortDescription,
-        product.description,
-      ]
-        .filter((value): value is string => Boolean(value))
-        .some((value) => value.toLocaleLowerCase().includes(search)),
-    );
-  }, [products, search]);
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
-  const visibleProducts = filteredProducts.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE,
-  );
-  const totalStock = products.reduce((sum, product) => sum + product.stockQuantity, 0);
-  const outOfStockCount = products.filter(
-    (product) => product.stockQuantity <= 0,
-  ).length;
+  const products = query.data?.data ?? EMPTY_PRODUCTS;
+  const totalPages = query.data?.meta.totalPages ?? 1;
 
   return (
     <div className="mx-auto w-full max-w-400 space-y-7">
@@ -101,15 +77,15 @@ export default function ProductsPage() {
           />
           <StatCard
             label={t("totalStock")}
-            value={formatNumber(totalStock, locale)}
+            value="—"
             icon={Package}
-            tone="success"
+            tone="default"
           />
           <StatCard
             label={t("outOfStock")}
-            value={formatNumber(outOfStockCount, locale)}
+            value="—"
             icon={AlertTriangle}
-            tone={outOfStockCount > 0 ? "warning" : "default"}
+            tone="default"
           />
         </div>
       )}
@@ -143,7 +119,7 @@ export default function ProductsPage() {
                 <div key={index} className="h-14 animate-pulse rounded-md bg-muted" />
               ))}
             </div>
-          ) : filteredProducts.length === 0 ? (
+          ) : products.length === 0 ? (
             <EmptyState
               icon={Package}
               title={search ? t("noMatch", { search: searchText }) : t("empty")}
@@ -163,19 +139,12 @@ export default function ProductsPage() {
                     <TableHead>{t("productNumber")}</TableHead>
                     <TableHead>{ti("brand")}</TableHead>
                     <TableHead>{t("tablePrice")}</TableHead>
-                    <TableHead>{t("tableCost")}</TableHead>
-                    <TableHead>{t("tableStock")}</TableHead>
-                    <TableHead>{ti("visibility")}</TableHead>
                     <TableHead>{ti("availability")}</TableHead>
                     <TableHead className="text-end">{ti("actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visibleProducts.map((product) => {
-                    const stockTone =
-                      product.stockQuantity <= 0
-                        ? "destructive"
-                        : "outline";
+                  {products.map((product) => {
                     return (
                       <TableRow key={product.id}>
                         <TableCell>
@@ -202,17 +171,6 @@ export default function ProductsPage() {
                         <TableCell>{product.productNumber ?? "—"}</TableCell>
                         <TableCell>{product.brand || "—"}</TableCell>
                         <TableCell>{formatCurrency(Number(product.defaultSalePrice), locale)}</TableCell>
-                        <TableCell>{formatCurrency(Number(product.costPrice), locale)}</TableCell>
-                        <TableCell>
-                          <Badge variant={stockTone}>
-                            {formatNumber(product.stockQuantity, locale)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={product.isVisible ? "default" : "outline"}>
-                            {product.isVisible ? ti("visible") : ti("hidden")}
-                          </Badge>
-                        </TableCell>
                         <TableCell>
                           <Badge variant={product.isAvailable ? "secondary" : "destructive"}>
                             {product.isAvailable ? t("inStock") : t("outOfStock")}

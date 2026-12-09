@@ -224,6 +224,11 @@ export default function PurchasesPage() {
                           >
                             {purchase.supplierName}
                           </Link>
+                          {purchase.purchaseNumber && (
+                            <p className="text-xs text-muted-foreground">
+                              {purchase.purchaseNumber}
+                            </p>
+                          )}
                         </TableCell>
                         <TableCell>
                           {new Intl.DateTimeFormat(locale, {
@@ -238,9 +243,9 @@ export default function PurchasesPage() {
                             : formatCurrency(Number(purchase.deliveryCost), locale as "en" | "ar")}
                         </TableCell>
                         <TableCell>
-                          {purchase.invoice ? (
+                          {(purchase.invoiceImageUrl ?? purchase.invoice) ? (
                             <a
-                              href={purchase.invoice}
+                              href={(purchase.invoiceImageUrl ?? purchase.invoice)!}
                               target="_blank"
                               rel="noreferrer"
                               className="text-primary underline-offset-4 hover:underline"
@@ -285,9 +290,9 @@ export default function PurchasesPage() {
                       <span className="text-muted-foreground">
                         {formatNumber(purchase.items.length, locale as "en" | "ar")} {t("items").toLowerCase()}
                       </span>
-                      {purchase.invoice && (
+                      {(purchase.invoiceImageUrl ?? purchase.invoice) && (
                         <a
-                          href={purchase.invoice}
+                          href={(purchase.invoiceImageUrl ?? purchase.invoice)!}
                           target="_blank"
                           rel="noreferrer"
                           className="text-primary hover:underline"
