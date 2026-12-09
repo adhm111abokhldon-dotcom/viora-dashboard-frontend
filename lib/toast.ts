@@ -12,7 +12,6 @@ import { apiErrorMessage } from "@/lib/errors";
 export type ToastMessageKey =
   | "orderCreated"
   | "orderUpdated"
-  | "orderDeleted"
   | "orderMarkedDelivered"
   | "orderCancelled"
   | "productCreated"
@@ -21,7 +20,10 @@ export type ToastMessageKey =
   | "adCreated"
   | "adUpdated"
   | "adDeleted"
-  | "windsorSyncDone";
+  | "windsorSyncDone"
+  | "purchaseCreated"
+  | "purchaseUpdated"
+  | "purchaseDeleted";
 
 /**
  * Single entry point for mutation feedback.

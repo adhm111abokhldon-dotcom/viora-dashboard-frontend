@@ -20,20 +20,20 @@ import {
 
 import {
   type CreateOrderData,
-  type CampaignReference,
   getOrderById,
   getProducts,
   updateOrder,
 } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
-import OrderCampaignSelector from "@/components/OrderCampaignSelector";
 import { formatCurrency, formatNumber } from "@/lib/format";
 import { useAppToast } from "@/lib/toast";
 import { useInvalidateAll } from "@/lib/queries";
 
 type FormErrors = {
   customer?: string;
+  orderId?: string;
   phone?: string;
+  address?: string;
   deliveryCharged?: string;
   deliveryCost?: string;
 };
@@ -67,8 +67,9 @@ export default function EditOrderPage() {
   const orderId = params.id as string;
 
   const [customer, setCustomer] = useState("");
+  const [externalOrderId, setExternalOrderId] = useState("");
   const [phone, setPhone] = useState("");
-  const [campaign, setCampaign] = useState<CampaignReference | null>(null);
+  const [address, setAddress] = useState("");
 
   const [rows, setRows] = useState<Row[]>([]);
 
@@ -116,8 +117,9 @@ export default function EditOrderPage() {
     if (!order) return;
 
     setCustomer(order.customer);
+    setExternalOrderId(order.orderId ?? "");
     setPhone(order.phone);
-    setCampaign(order.campaign ?? null);
+    setAddress(order.address ?? "");
 
     setRows(
       order.items.map((item) => ({
@@ -262,8 +264,16 @@ export default function EditOrderPage() {
       nextErrors.customer = tv("customerRequired");
     }
 
+    if (!externalOrderId.trim() || externalOrderId.trim().length > 10) {
+      nextErrors.orderId = tv("orderIdInvalid");
+    }
+
     if (!phone.trim()) {
       nextErrors.phone = tv("phoneRequiredShort");
+    }
+
+    if (!address.trim()) {
+      nextErrors.address = tv("addressRequired");
     }
 
     if (deliveryChargedNumber < 0) {
@@ -384,7 +394,9 @@ export default function EditOrderPage() {
 
     updateOrderMutation.mutate({
       customer: customer.trim(),
+      orderId: externalOrderId.trim(),
       phone: phone.trim(),
+      address: address.trim(),
 
       items: rows.map((row) => ({
         productId: row.productId,
@@ -395,8 +407,6 @@ export default function EditOrderPage() {
       deliveryCharged: deliveryChargedNumber,
 
       deliveryCost: deliveryCostNumber,
-
-      campaignKey: campaign?.key ?? null,
     });
   }
 
@@ -511,15 +521,36 @@ export default function EditOrderPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="campaign" className="text-sm font-medium">
-                    {tf("campaign")}
+                  <label htmlFor="orderId" className="text-sm font-medium">
+                    {tf("orderId")}
                   </label>
-
-                  <OrderCampaignSelector
-                    id="campaign"
-                    value={campaign}
-                    onChange={setCampaign}
+                  <Input
+                    id="orderId"
+                    value={externalOrderId}
+                    maxLength={10}
+                    onChange={(event) =>
+                      setExternalOrderId(event.target.value)
+                    }
+                    required
                   />
+                  {errors.orderId && (
+                    <p className="text-xs text-destructive">{errors.orderId}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="address" className="text-sm font-medium">
+                    {tf("address")}
+                  </label>
+                  <Input
+                    id="address"
+                    value={address}
+                    onChange={(event) => setAddress(event.target.value)}
+                    required
+                  />
+                  {errors.address && (
+                    <p className="text-xs text-destructive">{errors.address}</p>
+                  )}
                 </div>
               </CardContent>
             </Card>

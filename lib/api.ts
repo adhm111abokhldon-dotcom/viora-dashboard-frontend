@@ -37,7 +37,7 @@ export type ProductPerformance = {
 };
 
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api";
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 const fetch: typeof globalThis.fetch = globalThis.fetch;
 
 export class ApiError extends Error {
@@ -959,9 +959,11 @@ export type OrderItem = {
 
 export type Order = {
   _id: string;
+  orderId?: string;
   orderNumber?: number | null;
   customer: string;
   phone: string;
+  address?: string;
   items: OrderItem[];
   deliveryCharged: number; // اللي دفعو الزبون كتوصيل
   deliveryCost: number; // اللي دفعتو لشركة التوصيل
@@ -1005,12 +1007,13 @@ export type CreateOrderItem = {
 
 export type CreateOrderData = {
   customer: string;
+  orderId: string;
   phone: string;
+  address: string;
   items: CreateOrderItem[];
   deliveryCharged: number;
   deliveryCost: number;
-  /** Optional campaign the order is attributed to. */
-  campaignKey?: string | null;
+  adId?: number;
 };
 
 // بيرجّع رسالة السيرفر (مثلاً "Not enough stock for ...") بدل رسالة عامة
@@ -1026,12 +1029,16 @@ async function errorMessage(response: Response, fallback: string) {
 export type OrdersQuery = {
   search?: string;
   status?: string;
+  from?: string;
+  to?: string;
+  adId?: number;
+  isPaymentReceived?: boolean;
 };
 
 export async function getOrders(
   page: number,
   limit: number,
-  { search, status }: OrdersQuery = {},
+  { search, status, from, to, adId, isPaymentReceived }: OrdersQuery = {},
 ): Promise<OrdersResponse> {
   const params = new URLSearchParams({
     page: String(page),
@@ -1039,7 +1046,15 @@ export async function getOrders(
   });
 
   if (search) params.set("search", search);
-  if (status && status !== "all") params.set("status", status);
+  if (status && status.toLowerCase() !== "all") {
+    params.set("status", status.toLowerCase());
+  }
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  if (adId !== undefined) params.set("adId", String(adId));
+  if (isPaymentReceived !== undefined) {
+    params.set("isPaymentReceived", String(isPaymentReceived));
+  }
 
   const response = await fetch(`${API_URL}/orders?${params}`);
 
@@ -1063,12 +1078,13 @@ export async function getOrderById(orderId: string): Promise<Order> {
 export async function createOrder(
   createOrderData: CreateOrderData,
 ): Promise<Order> {
+  const body = toOrderRequest(createOrderData);
   const response = await fetch(`${API_URL}/orders`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(createOrderData),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -1082,13 +1098,16 @@ export async function updateOrderStatus(
   orderId: string,
   status: OrderStatus,
 ): Promise<Order> {
-  const response = await fetch(`${API_URL}/orders/${orderId}/status`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
+  if (status === "Pending") {
+    throw new Error("Orders cannot be moved back to pending.");
+  }
+  const action = status === "Delivered" ? "deliver" : "cancel";
+  const response = await fetch(
+    `${API_URL}/orders/${encodeURIComponent(orderId)}/${action}`,
+    {
+      method: "PATCH",
     },
-    body: JSON.stringify({ status }),
-  });
+  );
 
   if (!response.ok) {
     throw new Error(
@@ -1099,26 +1118,16 @@ export async function updateOrderStatus(
   return response.json();
 }
 
-export async function deleteOrder(orderId: string): Promise<void> {
-  const response = await fetch(`${API_URL}/orders/${orderId}`, {
-    method: "DELETE",
-  });
-
-  if (!response.ok) {
-    throw new Error(await errorMessage(response, "Failed to delete order"));
-  }
-}
-
 export async function updateOrder(
   orderId: string,
   orderData: CreateOrderData,
 ): Promise<Order> {
-  const response = await fetch(`${API_URL}/orders/${orderId}`, {
-    method: "PUT",
+  const response = await fetch(`${API_URL}/orders/${encodeURIComponent(orderId)}`, {
+    method: "PATCH",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(orderData),
+    body: JSON.stringify(toOrderRequest(orderData)),
   });
 
   if (!response.ok) {
@@ -1126,6 +1135,31 @@ export async function updateOrder(
   }
 
   return response.json();
+}
+
+function toOrderRequest(data: CreateOrderData) {
+  const items = data.items.map((item) => {
+    const productId = Number(item.productId);
+    if (!Number.isInteger(productId) || productId <= 0) {
+      throw new Error("Order items require a valid numeric product ID.");
+    }
+    return {
+      productId,
+      quantity: item.quantity,
+      unitSalePrice: item.unitPrice,
+    };
+  });
+
+  return {
+    customerName: data.customer,
+    orderId: data.orderId,
+    phone: data.phone,
+    address: data.address,
+    deliveryCost: data.deliveryCost,
+    deliveryCharged: data.deliveryCharged,
+    ...(data.adId !== undefined ? { adId: data.adId } : {}),
+    items,
+  };
 }
 
 // Reports
@@ -1249,4 +1283,248 @@ export async function getDashboard(): Promise<DashboardResponse> {
   }
 
   return response.json();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Purchases                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export type PurchaseItemInput = {
+  quantity: number;
+  unitCost: number;
+} & (
+  | { productId: number; newProduct?: never }
+  | { newProduct: NewPurchaseProduct; productId?: never }
+);
+
+export type NewPurchaseProduct = {
+  name: string;
+  brand?: string;
+  defaultSalePrice: number;
+};
+
+export type CreatePurchaseData = {
+  supplierName: string;
+  purchaseDate: string;
+  notes?: string;
+  deliveryCost?: number;
+  items: PurchaseItemInput[];
+};
+
+export type UpdatePurchaseData = Omit<CreatePurchaseData, "items"> & {
+  items: Array<{
+    productId: number;
+    quantity: number;
+    unitCost: number;
+  }>;
+};
+
+export type PurchaseItemRecord = {
+  id?: number;
+  productId: number;
+  quantity: number;
+  unitCost: number | string;
+  product?: {
+    id: number;
+    name: string;
+    productNumber?: string | number;
+  } | null;
+};
+
+export type PurchaseRecord = {
+  id: number;
+  supplierName: string;
+  purchaseDate: string;
+  notes?: string | null;
+  deliveryCost?: number | string;
+  items: PurchaseItemRecord[];
+};
+
+export type PurchasesResponse = {
+  data: PurchaseRecord[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+};
+
+export type PurchasesQuery = {
+  page: number;
+  limit: number;
+  search?: string;
+  from?: string;
+  to?: string;
+  supplier?: string;
+  productId?: number;
+};
+
+export type ProductImage = {
+  id: number;
+  url?: string;
+  imageUrl?: string;
+  type?: "main" | "detail" | "feedback";
+  sortOrder?: number;
+};
+
+export type BackendProduct = {
+  id: number;
+  name: string;
+  productNumber: string;
+  brand: string | null;
+  slug: string;
+  costPrice: string | number;
+  defaultSalePrice: string | number;
+  stockQuantity: number;
+  shortDescription: string | null;
+  description: string | null;
+  benefits: string | null;
+  ingredients: string | null;
+  howToUse: string | null;
+  size: number | null;
+  sizeUnit: string | null;
+  isVisible: boolean;
+  isAvailable: boolean;
+  images: ProductImage[];
+};
+
+export type ProductUpdateData = {
+  name: string;
+  brand?: string | null;
+  slug?: string;
+  defaultSalePrice: number;
+  shortDescription?: string | null;
+  description?: string | null;
+  benefits?: string | null;
+  ingredients?: string | null;
+  howToUse?: string | null;
+  size?: number | null;
+  sizeUnit?: string | null;
+  isVisible?: boolean;
+};
+
+export type ProductImageUpdateData = {
+  deleteIds?: number[];
+  updates?: Array<{
+    id: number;
+    type: "main" | "detail" | "feedback";
+    sortOrder: number;
+  }>;
+  additions?: Array<{
+    fileIndex: number;
+    type: "main" | "detail" | "feedback";
+    sortOrder: number;
+  }>;
+};
+
+export type UpdateProductData = {
+  product: ProductUpdateData;
+  images?: ProductImageUpdateData;
+};
+
+async function requestBackend<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, init);
+  if (!response.ok) {
+    throw new ApiError(`Request failed with status ${response.status}`, response.status);
+  }
+  return response.json() as Promise<T>;
+}
+
+export async function getBackendProducts(search = ""): Promise<BackendProduct[]> {
+  const query = new URLSearchParams();
+  if (search.trim()) query.set("name", search.trim());
+  const path = search.trim()
+    ? `/products/search?${query.toString()}`
+    : "/products";
+  return requestBackend<BackendProduct[]>(path);
+}
+
+export async function updateBackendProduct(
+  slug: string,
+  data: UpdateProductData,
+  files: File[] = [],
+): Promise<BackendProduct> {
+  if (files.length > 10) {
+    throw new Error("A maximum of 10 product images can be uploaded.");
+  }
+  if (
+    files.some(
+      (file) =>
+        file.size > 5 * 1024 * 1024 ||
+        !["image/jpeg", "image/png", "image/webp"].includes(file.type),
+    )
+  ) {
+    throw new Error("Product images must be JPG, PNG, or WEBP files under 5 MB.");
+  }
+
+  const body = new FormData();
+  body.append("data", JSON.stringify(data));
+  files.forEach((file) => body.append("files", file));
+  return requestBackend<BackendProduct>(
+    `/products/${encodeURIComponent(slug)}`,
+    { method: "PATCH", body },
+  );
+}
+
+export async function getPurchaseList(
+  params: PurchasesQuery,
+): Promise<PurchasesResponse> {
+  const query = new URLSearchParams({
+    page: String(params.page),
+    limit: String(params.limit),
+  });
+  if (params.search) query.set("search", params.search);
+  if (params.from) query.set("from", params.from);
+  if (params.to) query.set("to", params.to);
+  if (params.supplier) query.set("supplier", params.supplier);
+  if (params.productId !== undefined) {
+    query.set("productId", String(params.productId));
+  }
+  return requestBackend<PurchasesResponse>(`/purchases?${query.toString()}`);
+}
+
+export async function getPurchaseById(id: number): Promise<PurchaseRecord> {
+  return requestBackend<PurchaseRecord>(`/purchases/${id}`);
+}
+
+export async function createPurchase(
+  data: CreatePurchaseData,
+  invoice?: File,
+): Promise<PurchaseRecord> {
+  if (
+    invoice &&
+    (invoice.size > 5 * 1024 * 1024 ||
+      !["image/jpeg", "image/png", "image/webp"].includes(invoice.type))
+  ) {
+    throw new Error("The invoice must be a JPG, PNG, or WEBP image under 5 MB.");
+  }
+
+  const body = new FormData();
+  body.append("data", JSON.stringify(data));
+  if (invoice) body.append("invoice", invoice);
+  return requestBackend<PurchaseRecord>("/purchases", {
+    method: "POST",
+    body,
+  });
+}
+
+export async function updatePurchase(
+  id: number,
+  data: UpdatePurchaseData,
+): Promise<PurchaseRecord> {
+  return requestBackend<PurchaseRecord>(`/purchases/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deletePurchase(id: number): Promise<{ id: number }> {
+  return requestBackend<{ id: number }>(`/purchases/${id}`, {
+    method: "DELETE",
+  });
 }

@@ -1,9 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { CheckCircle2, MoreHorizontal, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,81 +38,88 @@ export default function OrderActions({
   isUpdatingStatus,
 }: OrderActionsProps) {
   const t = useTranslations("orders.actions");
+  const tc = useTranslations("common");
+  const [cancelOpen, setCancelOpen] = useState(false);
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label={t("aria", { id: order.orderNumber ?? "—" })}
-            disabled={isUpdatingStatus}
-          />
-        }
-      >
-        <MoreHorizontal className="size-4" />
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent align="end" className="w-48">
-        {/* Edit is available for orders in every status. */}
-        <DropdownMenuItem
-          render={<Link href={`/orders/${order._id}/edit`} />}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label={t("aria", { id: order.orderNumber ?? "—" })}
+              disabled={isUpdatingStatus}
+            />
+          }
         >
-          {t("edit")}
-        </DropdownMenuItem>
+          <MoreHorizontal className="size-4" />
+        </DropdownMenuTrigger>
 
-        {order.status === "Pending" && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              disabled={isUpdatingStatus}
-              onClick={() => onStatusChange(order._id, "Delivered")}
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem render={<Link href={`/orders/${order._id}/edit`} />}>
+            {t("edit")}
+          </DropdownMenuItem>
+
+          {order.status === "Pending" && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={isUpdatingStatus}
+                onClick={() => onStatusChange(order._id, "Delivered")}
+              >
+                <CheckCircle2 className={`size-4 ${statusStyles.Delivered}`} />
+                {t("markDelivered")}
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                disabled={isUpdatingStatus}
+                onClick={() => setCancelOpen(true)}
+              >
+                <XCircle className={`size-4 ${statusStyles.Cancelled}`} />
+                {t("cancel")}
+              </DropdownMenuItem>
+            </>
+          )}
+
+          {order.status === "Cancelled" && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled>{t("noChanges")}</DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("confirmCancel")}</DialogTitle>
+            <DialogDescription>
+              {t("confirmCancelDescription")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose
+              render={<Button variant="outline" disabled={isUpdatingStatus} />}
             >
-              <CheckCircle2 className={`size-4 ${statusStyles.Delivered}`} />
-              {t("markDelivered")}
-            </DropdownMenuItem>
-
-            <DropdownMenuItem
+              {tc("cancel")}
+            </DialogClose>
+            <Button
+              variant="destructive"
               disabled={isUpdatingStatus}
-              onClick={() => onStatusChange(order._id, "Cancelled")}
+              onClick={() => {
+                onStatusChange(order._id, "Cancelled");
+                setCancelOpen(false);
+              }}
             >
-              <XCircle className={`size-4 ${statusStyles.Cancelled}`} />
-              {t("cancel")}
-            </DropdownMenuItem>
-          </>
-        )}
-
-        {order.status === "Delivered" && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              disabled={isUpdatingStatus}
-              onClick={() => onStatusChange(order._id, "Cancelled")}
-            >
-              <XCircle className={`size-4 ${statusStyles.Cancelled}`} />
-              {t("cancel")}
-            </DropdownMenuItem>
-          </>
-        )}
-
-        {order.status === "Cancelled" && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>{t("noChanges")}</DropdownMenuItem>
-          </>
-        )}
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem
-          render={<Link href={`/orders/${order._id}/delete`} />}
-          className="text-destructive focus:text-destructive"
-        >
-          {t("delete")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+              {t("confirmCancelAction")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

@@ -36,18 +36,19 @@ import {
   createOrder,
   getProducts,
   Product,
-  type CampaignReference,
 } from "@/lib/api";
 import { useAppToast } from "@/lib/toast";
 import { useInvalidateAll } from "@/lib/queries";
 import { formatCurrency, formatNumber } from "@/lib/format";
 import AddProductLoading from "@/components/AddProductLoading";
-import OrderCampaignSelector from "@/components/OrderCampaignSelector";
 import Image from "next/image";
 
 type FormErrors = {
   customer?: string;
+  orderId?: string;
   phone?: string;
+  address?: string;
+  adId?: string;
   deliveryCharged?: string;
   deliveryCost?: string;
 };
@@ -104,8 +105,10 @@ export default function NewOrderPage() {
   const router = useRouter();
 
   const [customer, setCustomer] = useState("");
+  const [orderId, setOrderId] = useState("");
   const [phone, setPhone] = useState("");
-  const [campaign, setCampaign] = useState<CampaignReference | null>(null);
+  const [address, setAddress] = useState("");
+  const [adId, setAdId] = useState("");
 
   const [rows, setRows] = useState<Row[]>([
     {
@@ -247,8 +250,23 @@ export default function NewOrderPage() {
       nextErrors.customer = tv("customerRequired");
     }
 
+    if (!orderId.trim() || orderId.trim().length > 10) {
+      nextErrors.orderId = tv("orderIdInvalid");
+    }
+
     if (!phone.trim()) {
       nextErrors.phone = tv("phoneRequired");
+    }
+
+    if (!address.trim()) {
+      nextErrors.address = tv("addressRequired");
+    }
+
+    if (
+      adId.trim() &&
+      (!Number.isInteger(Number(adId)) || Number(adId) <= 0)
+    ) {
+      nextErrors.adId = tv("adIdInvalid");
     }
 
     if (deliveryChargedNumber < 0) {
@@ -310,7 +328,9 @@ export default function NewOrderPage() {
 
     createOrderMutation.mutate({
       customer: customer.trim(),
+      orderId: orderId.trim(),
       phone: phone.trim(),
+      address: address.trim(),
 
       items: rows.map((row) => ({
         productId: row.productId,
@@ -322,7 +342,7 @@ export default function NewOrderPage() {
 
       deliveryCost: deliveryCostNumber,
 
-      campaignKey: campaign?.key ?? null,
+      ...(adId.trim() ? { adId: Number(adId) } : {}),
     });
   }
 
@@ -418,13 +438,48 @@ export default function NewOrderPage() {
                 </Field>
 
                 <Field>
-                  <FieldLabel htmlFor="campaign">{t("campaign")}</FieldLabel>
-
-                  <OrderCampaignSelector
-                    id="campaign"
-                    value={campaign}
-                    onChange={setCampaign}
+                  <FieldLabel htmlFor="orderId">{t("orderId")}</FieldLabel>
+                  <Input
+                    id="orderId"
+                    value={orderId}
+                    maxLength={10}
+                    onChange={bindInput("orderId", setOrderId)}
+                    aria-invalid={!!errors.orderId}
+                    required
                   />
+                  {errors.orderId && (
+                    <p className="text-sm text-destructive">{errors.orderId}</p>
+                  )}
+                </Field>
+
+                <Field>
+                  <FieldLabel htmlFor="address">{t("address")}</FieldLabel>
+                  <Input
+                    id="address"
+                    value={address}
+                    onChange={bindInput("address", setAddress)}
+                    aria-invalid={!!errors.address}
+                    required
+                  />
+                  {errors.address && (
+                    <p className="text-sm text-destructive">{errors.address}</p>
+                  )}
+                </Field>
+
+                <Field>
+                  <FieldLabel htmlFor="adId">{t("adId")}</FieldLabel>
+                  <Input
+                    id="adId"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={adId}
+                    onChange={bindInput("adId", setAdId)}
+                    aria-invalid={!!errors.adId}
+                  />
+                  {errors.adId && (
+                    <p className="text-sm text-destructive">{errors.adId}</p>
+                  )}
                 </Field>
               </div>
             </FieldGroup>

@@ -883,3 +883,12 @@ These are important when interpreting the API:
 10. The global validation pipe enables whitelist and forbidNonWhitelisted, but does not explicitly enable "transform: true".
 
 This document describes the current controller and service implementation. It does not imply that unimplemented endpoints or features are available.
+
+12. Frontend Integration Boundaries
+
+- Products can be listed, searched, retrieved by slug, and updated with "PATCH /products/:slug". Product creation and deletion are not exposed by the documented API.
+- Orders can be created, updated, delivered, and cancelled. No order deletion endpoint is documented; cancellation is the supported action for stopping a pending order.
+- Ads are records exposed through "/ads" and advertising-performance routes. Campaign management routes from older frontend versions are not part of this API contract.
+- Purchases support create, list, detail, update, and delete. Invoice upload is supported only during purchase creation.
+- Inventory currently exposes only "GET /inventory", whose response is "{}". No inventory analytics or adjustment API should be inferred from this route.
+- Report and advertising-performance responses are described by their concepts, but several nested response field names are not specified here. The frontend must use the backend DTO contract before rendering or calculating those metrics.

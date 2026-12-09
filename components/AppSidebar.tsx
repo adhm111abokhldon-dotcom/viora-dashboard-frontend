@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  ReceiptText,
   ShoppingCart,
 } from "lucide-react";
 
@@ -54,6 +55,11 @@ const navigation = [
     titleKey: "orders",
     url: "/orders",
     icon: ShoppingCart,
+  },
+  {
+    titleKey: "purchases",
+    url: "/purchases",
+    icon: ReceiptText,
   },
   {
     titleKey: "reports",

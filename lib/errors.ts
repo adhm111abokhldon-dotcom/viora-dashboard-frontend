@@ -14,7 +14,6 @@ const API_ERROR_KEYS: Record<string, string> = {
   "Failed to fetch orders": "fetchOrders",
   "Failed to fetch order": "fetchOrder",
   "Failed to create order": "createOrder",
-  "Failed to delete order": "deleteOrder",
   "Failed to update order status": "updateOrderStatus",
   "Failed to update order": "updateOrder",
   "Failed to fetch reports": "fetchReports",
