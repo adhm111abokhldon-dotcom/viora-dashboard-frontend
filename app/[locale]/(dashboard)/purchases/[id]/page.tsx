@@ -28,10 +28,7 @@ import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
-import {
-  deletePurchase,
-  getPurchase,
-} from "@/lib/api";
+import { deletePurchase, getPurchase } from "@/lib/api";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { useAppToast } from "@/lib/toast";
 
@@ -102,10 +99,7 @@ export default function PurchaseDetailPage() {
             >
               {t("edit")}
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => setConfirmOpen(true)}
-            >
+            <Button variant="destructive" onClick={() => setConfirmOpen(true)}>
               <Trash2 className="size-4" />
               {t("delete")}
             </Button>
@@ -121,15 +115,20 @@ export default function PurchaseDetailPage() {
         />
         <StatCard
           label={t("deliveryCost")}
-          value={formatCurrency(Number(purchase.deliveryCost ?? 0), locale as "en" | "ar")}
+          value={formatCurrency(
+            Number(purchase.deliveryCost ?? 0),
+            locale as "en" | "ar",
+          )}
           icon={Truck}
-          tone="default"
+          tone="primary"
         />
       </div>
 
       <Card className="shadow-none">
         <CardHeader className="border-b">
-          <CardTitle className="text-base font-semibold">{t("detailTitle")}</CardTitle>
+          <CardTitle className="text-base font-semibold">
+            {t("detailTitle")}
+          </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
           <div>
@@ -147,7 +146,10 @@ export default function PurchaseDetailPage() {
             <p className="mt-1 font-medium">
               {purchase.deliveryCost === undefined
                 ? "—"
-                : formatCurrency(Number(purchase.deliveryCost), locale as "en" | "ar")}
+                : formatCurrency(
+                    Number(purchase.deliveryCost),
+                    locale as "en" | "ar",
+                  )}
             </p>
           </div>
           {purchase.notes && (
@@ -174,7 +176,9 @@ export default function PurchaseDetailPage() {
 
       <Card className="shadow-none">
         <CardHeader className="border-b">
-          <CardTitle className="text-base font-semibold">{t("itemsTitle")}</CardTitle>
+          <CardTitle className="text-base font-semibold">
+            {t("itemsTitle")}
+          </CardTitle>
           <CardDescription>{t("totalUnavailable")}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -196,7 +200,10 @@ export default function PurchaseDetailPage() {
                   </div>
                   <div className="text-sm text-muted-foreground">
                     {t("unitCost")}:{" "}
-                    {formatCurrency(Number(item.unitCost), locale as "en" | "ar")}
+                    {formatCurrency(
+                      Number(item.unitCost),
+                      locale as "en" | "ar",
+                    )}
                   </div>
                 </div>
               ))}

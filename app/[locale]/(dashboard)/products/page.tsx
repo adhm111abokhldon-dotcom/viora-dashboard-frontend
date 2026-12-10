@@ -11,7 +11,13 @@ import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/Pagination";
 import {
@@ -48,7 +54,8 @@ export default function ProductsPage() {
 
   const query = useQuery({
     queryKey: ["products", { page, limit: PAGE_SIZE, search }],
-    queryFn: () => getProductPage({ page, limit: PAGE_SIZE, search: search || undefined }),
+    queryFn: () =>
+      getProductPage({ page, limit: PAGE_SIZE, search: search || undefined }),
     placeholderData: (previous) => previous,
   });
   const products = query.data?.data ?? EMPTY_PRODUCTS;
@@ -60,7 +67,10 @@ export default function ProductsPage() {
         title={t("title")}
         description={ti("productsDescription")}
         actions={
-          <Button variant="outline" render={<Link href="/products/add-product" />}>
+          <Button
+            variant="outline"
+            render={<Link href="/products/add-product" />}
+          >
             <Plus className="size-4" />
             {t("add")}
           </Button>
@@ -79,13 +89,13 @@ export default function ProductsPage() {
             label={t("totalStock")}
             value="—"
             icon={Package}
-            tone="default"
+            tone="success"
           />
           <StatCard
             label={t("outOfStock")}
             value="—"
             icon={AlertTriangle}
-            tone="default"
+            tone="destructive"
           />
         </div>
       )}
@@ -93,7 +103,9 @@ export default function ProductsPage() {
       <Card className="shadow-none">
         <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <CardTitle className="text-base font-semibold">{t("catalog")}</CardTitle>
+            <CardTitle className="text-base font-semibold">
+              {t("catalog")}
+            </CardTitle>
             <CardDescription>{ti("productsCatalogNote")}</CardDescription>
           </div>
           <label className="relative w-full sm:max-w-xs">
@@ -116,7 +128,10 @@ export default function ProductsPage() {
           ) : query.isPending ? (
             <div className="space-y-3" aria-label={t("loading")}>
               {Array.from({ length: 5 }, (_, index) => (
-                <div key={index} className="h-14 animate-pulse rounded-md bg-muted" />
+                <div
+                  key={index}
+                  className="h-14 animate-pulse rounded-md bg-muted"
+                />
               ))}
             </div>
           ) : products.length === 0 ? (
@@ -170,10 +185,21 @@ export default function ProductsPage() {
                         </TableCell>
                         <TableCell>{product.productNumber ?? "—"}</TableCell>
                         <TableCell>{product.brand || "—"}</TableCell>
-                        <TableCell>{formatCurrency(Number(product.defaultSalePrice), locale)}</TableCell>
                         <TableCell>
-                          <Badge variant={product.isAvailable ? "secondary" : "destructive"}>
-                            {product.isAvailable ? t("inStock") : t("outOfStock")}
+                          {formatCurrency(
+                            Number(product.defaultSalePrice),
+                            locale,
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              product.isAvailable ? "secondary" : "destructive"
+                            }
+                          >
+                            {product.isAvailable
+                              ? t("inStock")
+                              : t("outOfStock")}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-end">
@@ -181,13 +207,17 @@ export default function ProductsPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              render={<Link href={`/products/${product.slug}`} />}
+                              render={
+                                <Link href={`/products/${product.slug}`} />
+                              }
                             >
                               {t("actions.view")}
                             </Button>
                             <Button
                               size="sm"
-                              render={<Link href={`/products/${product.slug}/edit`} />}
+                              render={
+                                <Link href={`/products/${product.slug}/edit`} />
+                              }
                             >
                               {t("actions.edit")}
                             </Button>
@@ -203,8 +233,12 @@ export default function ProductsPage() {
                 totalPages={totalPages}
                 hasPreviousPage={page > 1}
                 hasNextPage={page < totalPages}
-                onPrevious={() => setPage((current) => Math.max(1, current - 1))}
-                onNext={() => setPage((current) => Math.min(totalPages, current + 1))}
+                onPrevious={() =>
+                  setPage((current) => Math.max(1, current - 1))
+                }
+                onNext={() =>
+                  setPage((current) => Math.min(totalPages, current + 1))
+                }
                 isFetching={query.isFetching}
               />
             </>

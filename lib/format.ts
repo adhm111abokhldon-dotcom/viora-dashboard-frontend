@@ -23,7 +23,11 @@ export function formatNumber(
 
 import type { Locale } from "next-intl";
 
-export function formatCurrency(value: number, locale: Locale) {
+export function formatCurrency(
+  value: number,
+  locale: Locale,
+  options?: Intl.NumberFormatOptions,
+) {
   return `$${formatNumber(value, locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,

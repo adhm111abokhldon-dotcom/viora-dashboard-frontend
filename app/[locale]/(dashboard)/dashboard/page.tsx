@@ -12,10 +12,10 @@ import { FinancialBreakdown } from "@/components/dashboard/FinancialBreakdown";
 import { OrderStatusBreakdown } from "@/components/dashboard/OrderStatusBreakdown";
 import { RecentOrders } from "@/components/dashboard/RecentOrders";
 import { SalesChart } from "@/components/dashboard/SalesChart";
-import { StatCard } from "@/components/dashboard/StatCard";
+import StatCard from "@/components/StatCard";
 import { useReportRange } from "@/hooks/use-report-range";
 import { getOrders, getSalesByDayReport, getSummaryReport } from "@/lib/api";
-import { toDateKey } from "@/lib/date-range"; 
+import { toDateKey } from "@/lib/date-range";
 import { formatCurrency } from "@/lib/format";
 import { getChange, toMetric } from "@/lib/metrics";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,9 @@ export default function DashboardPage() {
   // No placeholder here: an old comparison against new numbers would show a wrong %.
   const comparisonQuery = useQuery({
     queryKey: ["reports", "summary", comparisonApiRange],
-    queryFn: comparisonApiRange ? () => getSummaryReport(comparisonApiRange) : skipToken,
+    queryFn: comparisonApiRange
+      ? () => getSummaryReport(comparisonApiRange)
+      : skipToken,
   });
 
   const salesQuery = useQuery({
@@ -69,7 +71,9 @@ export default function DashboardPage() {
   // ---- Derived values ------------------------------------------------------
 
   const summary = summaryQuery.data?.summary;
-  const previous = summaryQuery.isPlaceholderData ? undefined : comparisonQuery.data?.summary;
+  const previous = summaryQuery.isPlaceholderData
+    ? undefined
+    : comparisonQuery.data?.summary;
 
   const current = {
     revenue: toMetric(summary?.productRevenue),
@@ -80,8 +84,14 @@ export default function DashboardPage() {
 
   const change = {
     revenue: getChange(current.revenue, toMetric(previous?.productRevenue)),
-    netProfit: getChange(current.netProfit, toMetric(previous?.netProfitAfterAdvertising)),
-    productCost: getChange(current.productCost, toMetric(previous?.productCost)),
+    netProfit: getChange(
+      current.netProfit,
+      toMetric(previous?.netProfitAfterAdvertising),
+    ),
+    productCost: getChange(
+      current.productCost,
+      toMetric(previous?.productCost),
+    ),
     adSpend: getChange(current.adSpend, toMetric(previous?.advertisingSpend)),
   };
 
@@ -138,10 +148,12 @@ export default function DashboardPage() {
               change={change.revenue}
               description={comparisonNote}
               icon={Banknote}
+              tone={"success"}
               isLoading={isLoading}
               dimmed={isStale}
             />
             <StatCard
+              tone="success"
               title={t("netProfit")}
               value={money(current.netProfit)}
               change={change.netProfit}
@@ -151,6 +163,7 @@ export default function DashboardPage() {
               dimmed={isStale}
             />
             <StatCard
+              tone="destructive"
               title={t("productCost")}
               value={money(current.productCost)}
               change={change.productCost}
@@ -161,6 +174,7 @@ export default function DashboardPage() {
               dimmed={isStale}
             />
             <StatCard
+              tone="destructive"
               title={t("adSpend")}
               value={money(current.adSpend)}
               change={change.adSpend}
@@ -172,7 +186,11 @@ export default function DashboardPage() {
             />
           </div>
 
-          <FinancialBreakdown summary={summary} isLoading={isLoading} dimmed={isStale} />
+          <FinancialBreakdown
+            summary={summary}
+            isLoading={isLoading}
+            dimmed={isStale}
+          />
         </>
       )}
 
@@ -187,11 +205,16 @@ export default function DashboardPage() {
       <div
         className={cn(
           "grid gap-4",
-          !summaryQuery.isError && "lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]",
+          !summaryQuery.isError &&
+            "lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]",
         )}
       >
         {!summaryQuery.isError && (
-          <OrderStatusBreakdown counts={statusCounts} isLoading={isLoading} dimmed={isStale} />
+          <OrderStatusBreakdown
+            counts={statusCounts}
+            isLoading={isLoading}
+            dimmed={isStale}
+          />
         )}
         <RecentOrders query={ordersQuery} />
       </div>
