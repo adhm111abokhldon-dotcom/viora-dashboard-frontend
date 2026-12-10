@@ -47,7 +47,6 @@ import {
   type Ad,
   type DateRange,
   type JsonValue,
-  type ReportMetric,
   type ReportRange,
 } from "@/lib/api";
 import { formatCurrency, formatNumber, type AppLocale } from "@/lib/format";
@@ -74,13 +73,13 @@ type AdRow = {
   performance?: JsonValue;
 };
 
-function asRecord(value: JsonValue | undefined): JsonRecord | undefined {
+function asRecord(value: unknown): JsonRecord | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value
+    ? (value as JsonRecord)
     : undefined;
 }
 
-function metricNumber(value: JsonValue | ReportMetric | null | undefined): number | undefined {
+function metricNumber(value: unknown): number | undefined {
   if (typeof value !== "number" && typeof value !== "string") {
     return undefined;
   }
@@ -97,7 +96,7 @@ function readMetric(row: JsonValue | undefined, key: string): JsonValue | undefi
   return record?.[key] ?? summary?.[key];
 }
 
-function readAdId(value: JsonValue): number | undefined {
+function readAdId(value: unknown): number | undefined {
   const record = asRecord(value);
   const ad = asRecord(record?.ad);
   const id = metricNumber(record?.adId ?? ad?.id ?? record?.id);
@@ -135,11 +134,7 @@ function buildAdRows(ads: Ad[] | undefined, performance: JsonValue[] | undefined
   return [...rows.values()];
 }
 
-function displayMetric(
-  value: JsonValue | ReportMetric | null | undefined,
-  locale: AppLocale,
-  currency = false,
-): string {
+function displayMetric(value: JsonValue | undefined, locale: AppLocale, currency = false): string {
   const numeric = metricNumber(value);
   if (numeric === undefined) {
     return "—";
@@ -230,7 +225,7 @@ export default function AdvertisingOverview() {
   );
   const visibleRows = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
-    const filtered = adRows.filter((row) =>
+    const filtered = adRows.filter((row: AdRow) =>
       `${row.id} ${row.adName ?? ""} ${row.externalAdId ?? ""}`.toLocaleLowerCase().includes(query),
     );
     const valueForRow = (row: AdRow) =>
@@ -251,10 +246,8 @@ export default function AdvertisingOverview() {
   }, [adRows, search, sortKey]);
 
   const summary = performanceQuery.data?.summary;
-  const money = (value: ReportMetric | null | undefined) =>
-    displayMetric(value, locale, true);
-  const count = (value: number | null | undefined) =>
-    displayMetric(value, locale);
+  const money = (value: JsonValue | undefined) => displayMetric(value, locale, true);
+  const count = (value: JsonValue | undefined) => displayMetric(value, locale);
   const totalSpend = metricNumber(summary?.advertisingSpend);
   const deliveredOrders = metricNumber(summary?.deliveredOrders);
   const summaryNetProfit = metricNumber(summary?.netProfitAfterAdvertising);
@@ -439,7 +432,6 @@ export default function AdvertisingOverview() {
                   ))}
                 </div>
               </section>
-
             </>
           )}
         </CardContent>
@@ -660,15 +652,11 @@ export default function AdvertisingOverview() {
           <DialogFooter>
             <DialogClose
               render={<Button variant="outline" disabled={syncMutation.isPending} />}
-            >
-              {ti("cancel")}
-            </DialogClose>
+            >{tc("cancel")}</DialogClose>
             <Button
               disabled={syncMutation.isPending}
               onClick={() => syncMutation.mutate()}
-            >
-              {syncMutation.isPending ? ti("syncing") : ti("confirmSync")}
-            </Button>
+            >{syncMutation.isPending ? ti("syncing") : ti("confirmSync")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

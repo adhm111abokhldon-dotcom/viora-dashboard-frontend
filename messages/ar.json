@@ -1108,6 +1108,13 @@
     "windsorSyncDone": "تمت مزامنة بيانات ويندور",
     "purchaseCreated": "تم تسجيل عملية الشراء",
     "purchaseUpdated": "تم تحديث عملية الشراء",
-    "purchaseDeleted": "تم حذف عملية الشراء"
+    "purchaseDeleted": "تم حذف عملية الشراء",
+  "dashboardSubtitle": "مقدمة الأعمال التنفيذية",
+  "productsSubtitle": "كشف المنتجات وإدارتها",
+  "inventorySubtitle": "إدارة المخزون والمستويات",
+  "ordersSubtitle": "طلبات العملاء والتجميعات التسليمية",
+  "purchasesSubtitle": "عمليات المشتريات وإدارة الموردين",
+  "reportsSubtitle": "التقارير المالية والتحليلات",
+  "advertisingSubtitle": "أداء الإعلانات والحملات"
   }
 }

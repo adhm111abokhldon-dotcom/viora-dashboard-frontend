@@ -3,20 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  Clock3,
-  DollarSign,
-  ShoppingBag,
-  TrendingUp,
-} from "lucide-react";
+import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { Clock3, DollarSign, ShoppingBag, TrendingUp } from "lucide-react";
 
 import ErrorState from "@/components/ErrorState";
 import OrderActions from "@/components/OrderActions";
@@ -24,35 +12,26 @@ import PageHeader from "@/components/PageHeader";
 import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  ChartContainer,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ChartContainer, ChartTooltipContent } from "@/components/ui/chart";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link } from "@/i18n/navigation";
-import {
-  cancelOrder,
-  deliverOrder,
-  getOrders,
-  getSalesByDayReport,
-  getSummaryReport,
-  type OrderStatus,
-  type ReportMetric,
-} from "@/lib/api";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { containerVariants, itemVariants } from "@/lib/motion";
 import { useAppToast } from "@/lib/toast";
+import { cancelOrder, deliverOrder, getOrders, getSalesByDayReport, getSummaryReport } from "@/lib/api";
 
 type Tone = "positive" | "negative" | "neutral";
 
-function metricNumber(value: ReportMetric | undefined): number | undefined {
+interface DashboardStatProps {
+  title: string;
+  value: string;
+  change: string | null;
+  description: string;
+  tone: Tone;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+function metricNumber(value: unknown): number | undefined {
   if (value === undefined || value === "") {
     return undefined;
   }
@@ -66,7 +45,7 @@ function comparePercent(current: number | undefined, previous: number | undefine
   }
   const difference = ((current - previous) / Math.abs(previous)) * 100;
   return {
-    label: `${difference >= 0 ? "+" : ""}${difference.toFixed(1)}%`,
+    label: "" + (difference >= 0 ? "+" : "") + "" + difference.toFixed(1) + "%",
     tone: (difference >= 0 ? "positive" : "negative") as Tone,
   };
 }
@@ -89,32 +68,16 @@ const toneStyles: Record<Tone, { border: string; icon: string; text: string }> =
   },
 };
 
-function DashboardStat({
-  title,
-  value,
-  change,
-  description,
-  tone,
-  icon: Icon,
-}: {
-  title: string;
-  value: string;
-  change: string | null;
-  description: string;
-  tone: Tone;
-  icon: typeof DollarSign;
-}) {
+function DashboardStat({ title, value, change, description, tone, icon: IconComponent }: DashboardStatProps) {
   const styles = toneStyles[tone];
-
+  const Icon = IconComponent;
   return (
     <Card className={`overflow-hidden border-s-4 shadow-none ${styles.border}`}>
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
-              {value}
-            </p>
+            <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{value}</p>
           </div>
           <div className={`flex size-10 shrink-0 items-center justify-center rounded-md ${styles.icon}`}>
             <Icon className="size-5" />
@@ -140,7 +103,7 @@ const chartConfig = {
   },
 };
 
-const statusColor: Record<OrderStatus, string> = {
+const statusColor = {
   pending: "bg-warning",
   delivered: "bg-success",
   cancelled: "bg-destructive",
@@ -266,7 +229,9 @@ export default function DashboardPage() {
     },
   ];
 
-  const orderStatuses: Array<{ key: OrderStatus; count: number }> = [
+  type OrderStatusKey = "pending" | "delivered" | "cancelled";
+
+  const orderStatuses: { key: OrderStatusKey; count: number }[] = [
     { key: "pending", count: todayQuery.data.pending },
     { key: "delivered", count: todayQuery.data.delivered },
     { key: "cancelled", count: todayQuery.data.cancelled },
@@ -316,7 +281,7 @@ export default function DashboardPage() {
                   <YAxis
                     axisLine={false}
                     tickLine={false}
-                    tickFormatter={(value: number) => `$${formatNumber(value, locale, { maximumFractionDigits: 0 })}`}
+                    tickFormatter={(value: number) => "$" + formatNumber(value, locale, { maximumFractionDigits: 0 })}
                   />
                   <Tooltip content={<ChartTooltipContent />} />
                   <Area
@@ -349,11 +314,11 @@ export default function DashboardPage() {
                   <div key={key} className="space-y-2">
                     <div className="flex items-center justify-between gap-4 text-sm">
                       <span className="flex items-center gap-2">
-                        <span className={`size-2.5 rounded-sm ${statusColor[key]}`} />
+                        <span className={`size-2.5 rounded-sm ${statusColor[key]} `}/>
                         {tStatus(key)}
                       </span>
                       <span className="font-semibold tabular-nums">
-                        {formatNumber(count, locale)}{" "}
+                        {formatNumber(count, locale)} {" "}
                         <span className="font-normal text-muted-foreground">
                           ({formatNumber(percentage, locale, { maximumFractionDigits: 0 })}%)
                         </span>
@@ -382,14 +347,12 @@ export default function DashboardPage() {
 
         <motion.div variants={itemVariants}>
           <Card className="h-full shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between gap-4 border-b">
+            <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base font-semibold">{t("recentOrders")}</CardTitle>
                 <CardDescription className="mt-1">{t("recentOrdersDescription")}</CardDescription>
               </div>
-              <Button variant="outline" size="sm" render={<Link href="/orders" />}>
-                {t("viewAll")}
-              </Button>
+              <Button variant="outline" size="sm" render={<Link href="/orders" />}>{"viewAll"}</Button>
             </CardHeader>
             <CardContent className="p-0">
               {ordersQuery.isPending ? (
@@ -425,8 +388,8 @@ export default function DashboardPage() {
                     {ordersQuery.data.data.map((order) => (
                       <TableRow key={order.id}>
                         <TableCell className="font-semibold tabular-nums">
-                          <Link href={`/orders/${order.id}`} className="hover:underline">
-                            #{order.orderNumber ?? `ORD-${order.id}`}
+                          <Link href={"/orders/" + String(order.id)} className="hover:underline">
+                            #{order.orderNumber ?? "ORD-" + order.id}
                           </Link>
                           <div className="text-xs font-normal text-muted-foreground">
                             {formatDate(order.createdAt, locale)}

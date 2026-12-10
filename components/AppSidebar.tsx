@@ -46,36 +46,43 @@ const navigation = [
     titleKey: "overview",
     url: "/dashboard",
     icon: LayoutDashboard,
+    descriptionKey: "dashboardSubtitle",
   },
   {
     titleKey: "products",
     url: "/products",
     icon: Boxes,
+    descriptionKey: "productsSubtitle",
   },
   {
     titleKey: "inventory",
     url: "/inventory",
     icon: Warehouse,
+    descriptionKey: "inventorySubtitle",
   },
   {
     titleKey: "orders",
     url: "/orders",
     icon: ShoppingCart,
+    descriptionKey: "ordersSubtitle",
   },
   {
     titleKey: "purchases",
     url: "/purchases",
     icon: ReceiptText,
+    descriptionKey: "purchasesSubtitle",
   },
   {
     titleKey: "reports",
     url: "/reports",
     icon: BarChart3,
+    descriptionKey: "reportsSubtitle",
   },
   {
     titleKey: "advertising",
     url: "/advertising",
     icon: Megaphone,
+    descriptionKey: "advertisingSubtitle",
   },
 ];
 

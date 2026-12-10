@@ -1109,6 +1109,13 @@
     "windsorSyncDone": "Windsor data synced",
     "purchaseCreated": "Purchase recorded",
     "purchaseUpdated": "Purchase updated",
-    "purchaseDeleted": "Purchase deleted"
+    "purchaseDeleted": "Purchase deleted",
+  "dashboardSubtitle": "Executive business overview",
+  "productsSubtitle": "Product catalog and management",
+  "inventorySubtitle": "Inventory and stock management",
+  "ordersSubtitle": "Customer orders and delivery collections",
+  "purchasesSubtitle": "Purchases and supplier management",
+  "reportsSubtitle": "Financial reports and analytics",
+  "advertisingSubtitle": "Advertising performance and campaigns"
   }
 }

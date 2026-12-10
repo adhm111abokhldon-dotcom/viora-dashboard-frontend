@@ -255,6 +255,7 @@ export type Order = {
   id: number;
   orderId: string;
   orderNumber: string | null;
+  totalAmount: number | string;
   customerName: string;
   phone: string;
   address: string;
@@ -712,8 +713,43 @@ export async function getAdvertisingPerformanceList(
   );
 }
 
-export type InventorySnapshot = Record<string, never>;
+export type InventoryStockStatus = "out_of_stock" | "low_stock" | "in_stock";
 
-export async function getInventory(): Promise<InventorySnapshot> {
-  return request<InventorySnapshot>("/inventory");
+export type InventoryStockItem = {
+  id: number;
+  name: string;
+  productNumber: string | null;
+  stockQuantity: number;
+  isAvailable: boolean;
+  stockStatus: InventoryStockStatus;
+};
+
+export type InventoryMovement = {
+  id: number;
+  productId: number;
+  quantityChange: number;
+  type: "purchase" | "order" | "order_update" | "order_cancel" | "manual_adjustment";
+  referenceId: number | null;
+  reason: string | null;
+  createdAt: string;
+  product?: Pick<Product, "id" | "name" | "slug" | "productNumber"> | null;
+};
+
+export type InventoryMovementListResponse = {
+  data: InventoryMovement[];
+  meta: PaginationMeta;
+};
+
+export async function getInventory(): Promise<InventoryStockItem[]> {
+  return request<InventoryStockItem[]>("/inventory");
+}
+
+export async function getInventoryMovements(
+  productId?: number,
+  page = 1,
+  limit = 20,
+): Promise<InventoryMovementListResponse> {
+  return request<InventoryMovementListResponse>(
+    `/inventory/movements${queryString({ productId, page, limit })}`,
+  );
 }
