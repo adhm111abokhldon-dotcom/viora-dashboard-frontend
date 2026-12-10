@@ -149,6 +149,20 @@
     "serverError": "تعذّر على الخادم إكمال الطلب. يرجى المحاولة لاحقاً."
   },
   "dashboard": {
+    "revenue": "إيرادات المنتجات",
+    "netProfit": "صافي الربح",
+    "productCost": "تكلفة المنتجات",
+    "adSpend": "الإنفاق الإعلاني",
+    "comparedPrevious": "مقارنة بالفترة السابقة",
+    "comparedCustom": "مقارنة بالفترة المخصصة",
+    "comparisonLoading": "جارٍ تحميل المقارنة…",
+    "comparisonFailed": "تعذّر تحميل المقارنة",
+    "noComparison": "بدون مقارنة",
+    "financialDescription": "من الإيرادات حتى صافي الربح للفترة المحددة.",
+    "deliveryCharged": "رسوم التوصيل المحصّلة",
+    "chartSales": "المبيعات",
+    "noSales": "لا مبيعات في هذه الفترة. جرّب فترة أطول.",
+    "viewAll": "عرض كل الطلبات",
     "title": "نظرة عامة",
     "description": "تابع مبيعاتك وطلباتك وأداء أعمالك",
     "todaySales": "مبيعات اليوم",
@@ -161,12 +175,12 @@
     "awaitingDelivery": "بانتظار التسليم",
     "salesOverview": "نظرة عامة على المبيعات",
     "salesOverviewDescription": "أداء المبيعات خلال آخر 7 أيام",
-    "chartSales": "المبيعات",
+
     "orderStatus": "حالة الطلبات",
     "orderStatusDescription": "توزيع الطلبات الحالي",
     "recentOrders": "أحدث الطلبات",
     "recentOrdersDescription": "آخر الطلبات المسجّلة",
-    "viewAll": "عرض الكل",
+
     "empty": "لا توجد طلبات بعد",
     "tableOrder": "الطلب",
     "tableCustomer": "العميل",
@@ -1109,12 +1123,34 @@
     "purchaseCreated": "تم تسجيل عملية الشراء",
     "purchaseUpdated": "تم تحديث عملية الشراء",
     "purchaseDeleted": "تم حذف عملية الشراء",
-  "dashboardSubtitle": "مقدمة الأعمال التنفيذية",
-  "productsSubtitle": "كشف المنتجات وإدارتها",
-  "inventorySubtitle": "إدارة المخزون والمستويات",
-  "ordersSubtitle": "طلبات العملاء والتجميعات التسليمية",
-  "purchasesSubtitle": "عمليات المشتريات وإدارة الموردين",
-  "reportsSubtitle": "التقارير المالية والتحليلات",
-  "advertisingSubtitle": "أداء الإعلانات والحملات"
+    "dashboardSubtitle": "مقدمة الأعمال التنفيذية",
+    "productsSubtitle": "كشف المنتجات وإدارتها",
+    "inventorySubtitle": "إدارة المخزون والمستويات",
+    "ordersSubtitle": "طلبات العملاء والتجميعات التسليمية",
+    "purchasesSubtitle": "عمليات المشتريات وإدارة الموردين",
+    "reportsSubtitle": "التقارير المالية والتحليلات",
+    "advertisingSubtitle": "أداء الإعلانات والحملات"
+  },
+  "dateRange": {
+    "title": "الفترة الزمنية",
+    "choose": "اختر التاريخ",
+    "pickHint": "اختر يوماً أو فترة",
+    "apply": "تطبيق",
+    "cancel": "إلغاء",
+    "compareWith": "المقارنة مع",
+    "previousPeriod": "الفترة السابقة",
+    "customPeriod": "فترة مخصصة",
+    "pickComparison": "اختر فترة للمقارنة",
+    "noComparisonForMax": "لا مقارنة عند عرض كل الفترة",
+    "ranges": {
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "last-7-days": "آخر 7 أيام",
+      "last-30-days": "آخر 30 يوماً",
+      "this-month": "هذا الشهر",
+      "last-month": "الشهر الماضي",
+      "max": "كل الفترة",
+      "custom": "مخصص"
+    }
   }
 }

@@ -21,7 +21,9 @@ export function formatNumber(
   }).format(value);
 }
 
-export function formatCurrency(value: number, locale: AppLocale): string {
+import type { Locale } from "next-intl";
+
+export function formatCurrency(value: number, locale: Locale) {
   return `$${formatNumber(value, locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,

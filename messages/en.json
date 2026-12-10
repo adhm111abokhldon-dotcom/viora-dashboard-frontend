@@ -8,6 +8,28 @@
     "en": "English",
     "ar": "العربية"
   },
+  "dateRange": {
+    "title": "Date range",
+    "choose": "Choose dates",
+    "pickHint": "Pick a day or a range",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "compareWith": "Compare with",
+    "previousPeriod": "Previous period",
+    "customPeriod": "Custom period",
+    "pickComparison": "Choose a period to compare with",
+    "noComparisonForMax": "No comparison when viewing all time",
+    "ranges": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last-7-days": "Last 7 days",
+      "last-30-days": "Last 30 days",
+      "this-month": "This month",
+      "last-month": "Last month",
+      "max": "All time",
+      "custom": "Custom"
+    }
+  },
   "theme": {
     "label": "Change theme (current: {current})",
     "light": "Light",
@@ -149,6 +171,20 @@
     "serverError": "The server could not complete the request. Please try again later."
   },
   "dashboard": {
+    "revenue": "Product revenue",
+    "netProfit": "Net profit",
+    "productCost": "Product cost",
+    "adSpend": "Ad spend",
+    "comparedPrevious": "vs previous period",
+    "comparedCustom": "vs custom period",
+    "comparisonLoading": "Loading comparison…",
+    "comparisonFailed": "Comparison unavailable",
+    "noComparison": "No comparison",
+    "financialDescription": "From revenue to net profit for the selected period.",
+    "deliveryCharged": "Delivery charged",
+    "chartSales": "Sales",
+    "noSales": "No sales in this period. Try a longer range.",
+    "viewAll": "View all orders",
     "title": "Overview",
     "description": "Track your sales, orders, and business performance.",
     "todaySales": "Today's Sales",
@@ -161,12 +197,12 @@
     "awaitingDelivery": "Awaiting delivery",
     "salesOverview": "Sales Overview",
     "salesOverviewDescription": "Sales performance over the last 7 days.",
-    "chartSales": "Sales",
+
     "orderStatus": "Order Status",
     "orderStatusDescription": "Current order distribution.",
     "recentOrders": "Recent Orders",
     "recentOrdersDescription": "Your latest orders.",
-    "viewAll": "View all",
+
     "empty": "No orders yet.",
     "tableOrder": "Order",
     "tableCustomer": "Customer",
@@ -924,7 +960,7 @@
     "recentOrdersFromApi": "Latest orders returned by the API.",
     "noOrders": "No orders were returned.",
     "orderNumber": "Order number",
-    "customerName": "Customer",
+   
     "createdAt": "Created",
     "status": "Status",
     "notAvailable": "No data returned for this section.",
@@ -1110,12 +1146,12 @@
     "purchaseCreated": "Purchase recorded",
     "purchaseUpdated": "Purchase updated",
     "purchaseDeleted": "Purchase deleted",
-  "dashboardSubtitle": "Executive business overview",
-  "productsSubtitle": "Product catalog and management",
-  "inventorySubtitle": "Inventory and stock management",
-  "ordersSubtitle": "Customer orders and delivery collections",
-  "purchasesSubtitle": "Purchases and supplier management",
-  "reportsSubtitle": "Financial reports and analytics",
-  "advertisingSubtitle": "Advertising performance and campaigns"
+    "dashboardSubtitle": "Executive business overview",
+    "productsSubtitle": "Product catalog and management",
+    "inventorySubtitle": "Inventory and stock management",
+    "ordersSubtitle": "Customer orders and delivery collections",
+    "purchasesSubtitle": "Purchases and supplier management",
+    "reportsSubtitle": "Financial reports and analytics",
+    "advertisingSubtitle": "Advertising performance and campaigns"
   }
 }
