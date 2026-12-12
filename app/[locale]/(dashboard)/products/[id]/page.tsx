@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
+import { productImages, ProductThumbnail } from "@/components/ProductThumbnail";
 import { getProductBySlug } from "@/lib/api";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
 export default function ProductDetailPage() {
   const { id: slug } = useParams<{ id: string }>();
+  const ui = useTranslations("catalogUI");
   const locale = useLocale();
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
@@ -37,6 +39,7 @@ export default function ProductDetailPage() {
   }
 
   const product = query.data;
+  const uiImages = productImages(product.images);
   return (
     <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
@@ -65,15 +68,15 @@ export default function ProductDetailPage() {
           />
           <Detail
             label={ti("costPrice")}
-            value="—"
+            value={product.costPrice == null ? "—" : formatCurrency(Number(product.costPrice), locale)}
           />
           <Detail
             label={ti("stock")}
-            value="—"
+            value={product.stockQuantity == null ? "—" : formatNumber(product.stockQuantity, locale)}
           />
           <Detail
             label={ti("visibility")}
-            value="—"
+            value={product.isVisible == null ? "—" : ui(product.isVisible ? "visible" : "hidden")}
           />
           <Detail
             label={ti("availability")}
@@ -107,21 +110,13 @@ export default function ProductDetailPage() {
           <CardTitle className="text-base font-semibold">{ti("productImages")}</CardTitle>
         </CardHeader>
         <CardContent className="pt-5">
-          {product.images.length ? (
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {product.images.map((image, index) => (
-                <li key={typeof image === "string" ? image : (image.id ?? index)} className="rounded-md border p-3 text-sm">
-                  {typeof image === "string" ? (
-                    <a href={image} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                      {ti("image")} #{formatNumber(index + 1, locale as "en" | "ar")}
-                    </a>
-                  ) : (
-                    ti("imageRecord", {
-                      id: image.id ?? index + 1,
-                      type: image.type ?? "detail",
-                      order: image.sortOrder ?? index,
-                    })
-                  )}
+          {uiImages.length ? (
+            <ul className="flex flex-wrap gap-3">
+              {uiImages.map((url, index) => (
+                <li key={index}>
+                  <a href={url} target="_blank" rel="noreferrer" aria-label={ti("image") + " " + (index + 1)}>
+                    <ProductThumbnail urls={[url]} className="size-32" />
+                  </a>
                 </li>
               ))}
             </ul>

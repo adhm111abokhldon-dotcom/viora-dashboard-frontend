@@ -14,7 +14,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { formatWindow, type DateWindow } from "@/lib/date-range";
+import { beirutToday, DATE_PRESETS, getPresetWindow, formatWindow, type DateWindow } from "@/lib/date-range";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
@@ -26,6 +26,7 @@ interface DateRangePickerProps {
   /** Highlights the trigger when this picker owns the current selection. */
   active?: boolean;
   allowFuture?: boolean;
+  onClear?: () => void;
   className?: string;
 }
 
@@ -39,28 +40,36 @@ export function DateRangePicker({
   emptyLabel,
   active = false,
   allowFuture = false,
+  onClear,
   className,
 }: DateRangePickerProps) {
   const t = useTranslations("dateRange");
+  const ui = useTranslations("catalogUI");
   const locale = useLocale();
   const isWide = useMediaQuery("(min-width: 640px)");
 
+  const today = beirutToday();
+  const ti = useTranslations("integration");
+  const [reversed, setReversed] = useState(false);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DayPickerRange | undefined>();
 
   function handleOpenChange(next: boolean) {
-    if (next) setDraft(value ?? undefined);
+    if (next) {
+      setReversed(false);
+      setDraft(value ?? undefined);
+    }
     setOpen(next);
   }
 
   function apply() {
-    if (!draft?.from) return;
+    if (reversed || !draft?.from || (draft.to && draft.to < draft.from)) return;
     onChange({ from: draft.from, to: draft.to ?? draft.from });
     setOpen(false);
   }
 
   // With two months, end on the selected month so the past is visible, not next month.
-  const anchor = draft?.to ?? value?.to ?? new Date();
+  const anchor = draft?.to ?? value?.to ?? today;
   const defaultMonth = isWide
     ? new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1)
     : anchor;
@@ -73,6 +82,7 @@ export function DateRangePicker({
       <PopoverTrigger
         render={
           <Button
+            aria-label={t("ranges.custom") + " · " + label}
             variant={active ? "default" : "outline"}
             className={cn("justify-start gap-2", className)}
           >
@@ -84,29 +94,56 @@ export function DateRangePicker({
 
       <PopoverContent
         align="end"
-        className="w-auto max-w-[calc(100vw-2rem)] p-0"
+        className="max-h-[85vh] w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-0"
       >
+        {onClear && (
+          <div className="flex max-w-80 flex-wrap gap-1 border-b p-2 sm:max-w-xl">
+            {DATE_PRESETS.filter((preset) => preset !== "max").map((preset) => (
+              <Button key={preset} variant="ghost" size="sm" onClick={() => {
+                setDraft(getPresetWindow(preset) ?? undefined);
+                setReversed(false);
+              }}>{t(`ranges.${preset}`)}</Button>
+            ))}
+          </div>
+        )}
         <Calendar
+          classNames={onClear ? { months: "relative flex gap-4", month_caption: "text-center" } : undefined}
           mode="range"
           numberOfMonths={isWide ? 2 : 1}
           selected={draft}
-          onSelect={setDraft}
+          today={today}
+          onSelect={(_, day) => {
+            if (!draft?.from || draft.to) {
+              setDraft({ from: day });
+              setReversed(false);
+            } else if (day < draft.from) {
+              setReversed(true);
+            } else {
+              setDraft({ from: draft.from, to: day });
+              setReversed(false);
+            }
+          }}
           defaultMonth={defaultMonth}
-          disabled={allowFuture ? undefined : { after: new Date() }}
+          disabled={allowFuture ? undefined : { after: today }}
           locale={locale === "ar" ? arSA : enUS}
           dir={locale === "ar" ? "rtl" : "ltr"}
         />
 
-        <div className="flex items-center justify-between gap-3 border-t p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t p-3">
           <p className="min-w-0 truncate text-xs text-muted-foreground">
-            {draftLabel ?? t("pickHint")}
+            {reversed ? <span role="alert" className="text-destructive">{ti("invalidDateRange")}</span> : draftLabel ?? t("pickHint")}
           </p>
 
           <div className="flex shrink-0 gap-2">
+            {onClear && (
+              <Button size="sm" variant="ghost" onClick={() => { onClear(); setOpen(false); }}>
+                {ui("clear")}
+              </Button>
+            )}
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
               {t("cancel")}
             </Button>
-            <Button size="sm" onClick={apply} disabled={!draft?.from}>
+            <Button size="sm" onClick={apply} disabled={reversed || !draft?.from}>
               {t("apply")}
             </Button>
           </div>

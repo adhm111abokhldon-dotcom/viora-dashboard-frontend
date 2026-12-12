@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ReceiptText, Search } from "lucide-react";
-
+import { useReportRange } from "@/hooks/use-report-range";
+import { ReportRangeControls } from "@/components/ReportRangeControls";
+import { FilterSelect } from "@/components/FilterSelect";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +24,7 @@ import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import { getPurchases } from "@/lib/api";
-import { formatCurrency, formatNumber } from "@/lib/format";
+import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
@@ -35,8 +37,8 @@ export default function PurchasesPage() {
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [supplier, setSupplier] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const range = useReportRange("max", () => setPage(1));
+  const { from, to } = range.apiRange ?? {};
   const [productId, setProductId] = useState("");
 
   useEffect(() => {
@@ -70,8 +72,7 @@ export default function PurchasesPage() {
     setSearchText("");
     setSearch("");
     setSupplier("");
-    setFrom("");
-    setTo("");
+    range.selectPreset("max");
     setProductId("");
     setPage(1);
   }
@@ -109,7 +110,8 @@ export default function PurchasesPage() {
           </label>
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <ReportRangeControls range={range} showComparison={false} />
+          <div className="grid gap-3 sm:grid-cols-3">
             <label className="space-y-1.5 text-sm">
               <span className="font-medium">{t("supplier")}</span>
               <Input
@@ -134,45 +136,12 @@ export default function PurchasesPage() {
                 }}
               />
             </label>
-            <label className="space-y-1.5 text-sm">
-              <span className="font-medium">{t("from")}</span>
-              <Input
-                type="date"
-                value={from}
-                onChange={(event) => {
-                  setFrom(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
-            <label className="space-y-1.5 text-sm">
-              <span className="font-medium">{t("to")}</span>
-              <Input
-                type="date"
-                value={to}
-                onChange={(event) => {
-                  setTo(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
-            <label className="space-y-1.5 text-sm">
-              <span className="font-medium">{t("pageSize")}</span>
-              <select
-                className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
-                value={limit}
-                onChange={(event) => {
-                  setLimit(Number(event.target.value));
-                  setPage(1);
-                }}
-              >
-                {PAGE_SIZE_OPTIONS.map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <FilterSelect
+              label={t("pageSize")}
+              value={limit}
+              options={PAGE_SIZE_OPTIONS.map((value) => ({ value, label: String(value) }))}
+              onChange={(value) => { setLimit(value); setPage(1); }}
+            />
           </div>
 
           {hasFilters && (
@@ -231,10 +200,7 @@ export default function PurchasesPage() {
                           )}
                         </TableCell>
                         <TableCell>
-                          {new Intl.DateTimeFormat(locale, {
-                            dateStyle: "medium",
-                            numberingSystem: "latn",
-                          }).format(new Date(purchase.purchaseDate))}
+                          {formatDate(purchase.purchaseDate, locale)}
                         </TableCell>
                         <TableCell>{formatNumber(purchase.items.length, locale as "en" | "ar")}</TableCell>
                         <TableCell className="tabular-nums">
@@ -273,10 +239,7 @@ export default function PurchasesPage() {
                           {purchase.supplierName}
                         </Link>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {new Intl.DateTimeFormat(locale, {
-                            dateStyle: "medium",
-                            numberingSystem: "latn",
-                          }).format(new Date(purchase.purchaseDate))}
+                          {formatDate(purchase.purchaseDate, locale)}
                         </p>
                       </div>
                       {purchase.deliveryCost !== undefined && (

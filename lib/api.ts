@@ -2,6 +2,11 @@ const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api"
 ).replace(/\/+$/, "");
 
+// Shared deployments must confirm that PATCH replaces removed lines safely.
+export const canRemoveOrderLines =
+  process.env.NEXT_PUBLIC_ORDER_LINE_REMOVAL === "true" ||
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(API_URL);
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -111,6 +116,7 @@ export type PaginationMeta = {
 };
 
 export type ProductImage = {
+  url?: string;
   id?: number;
   type?: "main" | "detail" | "feedback";
   sortOrder?: number;
@@ -203,8 +209,13 @@ export async function getProductPage(
 }
 
 export async function getProducts(): Promise<Product[]> {
-  const page = await getProductPage({ page: 1, limit: 100 });
-  return page.data;
+  const first = await getProductPage({ page: 1, limit: 100 });
+  const products = [...first.data];
+  for (let page = 2; page <= first.meta.totalPages; page++) {
+    const result = await getProductPage({ page, limit: 100 });
+    products.push(...result.data);
+  }
+  return products;
 }
 
 export async function searchProducts(name: string): Promise<Product[]> {
@@ -248,7 +259,8 @@ export type OrderItem = {
   quantity: number;
   unitSalePrice: number | string;
   unitCost: number | string;
-  product?: { name: string } | null;
+  productImageUrl?: string | null;
+  product?: { name: string; images?: Product["images"] } | null;
 };
 
 export type Order = {
@@ -311,16 +323,15 @@ export type UpdateOrderInput = Partial<CreateOrderInput> & {
 export async function getOrders(
   filters: OrderFilters = {},
 ): Promise<OrderListResponse> {
-  const endDate = filters.to ? `${filters.to}T23:59:59.999Z` : undefined;
-  const startDate = filters.from ? `${filters.from}T00:00:00.000Z` : undefined;
+  checkDates(filters);
   return request<OrderListResponse>(
     `/orders${queryString({
       page: filters.page,
       limit: filters.limit,
       status: filters.status,
       search: filters.search,
-      from: startDate,
-      to: endDate,
+      from: filters.from,
+      to: filters.to,
       adId: filters.adId,
       isPaymentReceived:
         filters.isPaymentReceived === undefined
@@ -430,6 +441,7 @@ export type UpdatePurchaseInput = CreatePurchaseInput & {
 export async function getPurchases(
   filters: PurchaseFilters = {},
 ): Promise<PurchaseListResponse> {
+  checkDates(filters);
   return request<PurchaseListResponse>(
     `/purchases${queryString({
       page: filters.page,
@@ -485,7 +497,7 @@ export type Ad = {
   isActive?: boolean;
   totalSpend?: number | string | null;
   windsorAdvertisingSpend?: number | string | null;
-  advertisingSpendCoverage?: number | string | null;
+  advertisingSpendCoverage?: string | null;
   deliveredOrdersCount?: number | null;
   ordersProfit?: number | string | null;
   netProfit?: number | string | null;
@@ -497,8 +509,26 @@ export type AdsSyncResponse = {
   data: unknown[];
 };
 
+export type AdFilters = {
+  search?: string;
+  status?: "active" | "inactive";
+};
+
+export function getAdsPage(page: number, limit: number, filters: AdFilters = {}) {
+  return request<{ data: Ad[]; meta: PaginationMeta }>(
+    `/ads${queryString({ page, limit, ...filters })}`,
+  );
+}
+
+// Order forms must retain existing selections, including ads on later pages.
 export async function getAds(): Promise<Ad[]> {
-  return getArrayResponse<Ad>(await request<unknown>("/ads"), "ads");
+  const first = await getAdsPage(1, 100);
+  const ads = [...first.data];
+  for (let page = 2; page <= first.meta.totalPages; page++) {
+    const next = await getAdsPage(page, 100);
+    ads.push(...next.data);
+  }
+  return ads;
 }
 
 export async function getAd(id: number): Promise<Ad> {
@@ -527,7 +557,14 @@ export type DateRange = {
   limit?: number;
 };
 
-function dateRangeQuery(dateRange: DateRange = {}): string {
+function checkDates({ from, to }: Pick<DateRange, "from" | "to">) {
+  if (from && to && from > to) throw new RangeError("Invalid date range");
+}
+
+type PerformanceFilters = AdFilters & { adsPage?: number; adsLimit?: number };
+
+function dateRangeQuery(dateRange: DateRange & PerformanceFilters = {}): string {
+  checkDates(dateRange);
   const hasFrom = Boolean(dateRange.from);
   const hasTo = Boolean(dateRange.to);
   if (hasFrom !== hasTo) {
@@ -540,6 +577,10 @@ function dateRangeQuery(dateRange: DateRange = {}): string {
     range: hasFrom ? "custom" : dateRange.range ?? "last-7-days",
     from: dateRange.from,
     to: dateRange.to,
+    adsPage: dateRange.adsPage,
+    adsLimit: dateRange.adsLimit,
+    search: dateRange.search,
+    status: dateRange.status,
     page: dateRange.page,
     limit: dateRange.limit,
   });
@@ -561,6 +602,7 @@ export type SummaryReportResponse = {
   cancelled: number;
   total: number;
   summary: {
+    grossUnreceivedAmount?: ReportMetric | null;
     totalOrders: number;
     deliveredOrders: number;
     pendingOrders: number;
@@ -706,7 +748,7 @@ export async function getAdvertisingPerformance(
 }
 
 export async function getAdvertisingPerformanceList(
-  dateRange: DateRange = {},
+  dateRange: DateRange & PerformanceFilters = {},
 ): Promise<AdvertisingPerformanceListResponse> {
   return request<AdvertisingPerformanceListResponse>(
     `/advertising-performance${dateRangeQuery(dateRange)}`,

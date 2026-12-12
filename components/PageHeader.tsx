@@ -8,13 +8,15 @@ export default function PageHeader({
   title,
   description,
   actions,
+  compact,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className={compact ? "flex flex-wrap items-center justify-between gap-2" : "flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"}>
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
           {title}

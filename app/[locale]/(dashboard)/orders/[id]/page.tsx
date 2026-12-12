@@ -3,22 +3,28 @@
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { DollarSign } from "lucide-react";
+import { ProductThumbnail, useCachedImages } from "@/components/ProductThumbnail";
 
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
-import StatCard from "@/components/StatCard";
 import StatusBadge from "@/components/StatusBadge";
 import { getOrder } from "@/lib/api";
+import { useOrderStatusMutation } from "@/hooks/use-order-status-mutation";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
 export default function OrderDetailPage() {
   const { id: idParam } = useParams<{ id: string }>();
   const id = Number(idParam);
   const locale = useLocale();
+  const images = useCachedImages();
+  const t = useTranslations("orders");
+  const ui = useTranslations("catalogUI");
+  const collection = useOrderStatusMutation();
+  const actions = useTranslations("orders.actions");
+  const edit = useTranslations("orders.edit");
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
 
@@ -32,7 +38,7 @@ export default function OrderDetailPage() {
     return <ErrorState description={ti("invalidOrderId")} />;
   }
   if (query.isPending) {
-    return <div className="h-72 animate-pulse rounded-xl bg-muted" />;
+    return <div className="h-72 animate-pulse rounded-lg bg-muted" />;
   }
   if (query.isError) {
     return (
@@ -45,12 +51,14 @@ export default function OrderDetailPage() {
 
   const order = query.data;
   const numberFormat = (value: number) => formatNumber(value, locale as "en" | "ar");
-  const orderTotal =
+  const money = (value: number | string) => formatCurrency(Number(value), locale);
+  const subtotal =
     order.items.reduce(
       (total, item) =>
         total + item.quantity * Number(item.unitSalePrice),
       0,
-    ) + Number(order.deliveryCharged);
+    );
+  const orderTotal = subtotal + Number(order.deliveryCharged);
 
   return (
     <div className="mx-auto w-full max-w-400 space-y-7">
@@ -60,114 +68,83 @@ export default function OrderDetailPage() {
         actions={
           <>
             <Button variant="outline" render={<Link href="/orders" />}>
-              {ti("backToOrders")}
+              {edit("backToOrders")}
             </Button>
+            {order.status === "delivered" && (
+              <Button
+                disabled={collection.isPending}
+                onClick={() => collection.mutate({
+                  id,
+                  action: "collection",
+                  received: !order.isPaymentReceived,
+                })}
+              >
+                {actions(order.isPaymentReceived ? "undoCollection" : "collect")}
+              </Button>
+            )}
             {order.status === "pending" && (
               <Button render={<Link href={`/orders/${order.id}/edit`} />}>
-                {ti("editOrder")}
+                {edit("title")}
               </Button>
             )}
           </>
         }
       />
-      <StatCard
-        label={ti("orderTotal")}
-        value={formatCurrency(orderTotal, locale as "en" | "ar")}
-        icon={DollarSign}
-        tone="primary"
-      />
-      <Card className="shadow-none">
-        <CardHeader className="border-b">
-          <CardTitle className="text-base font-semibold">{ti("orderDetails")}</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 pt-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Detail label={ti("customerName")} value={order.customerName} />
-          <Detail label={ti("phone")} value={order.phone} />
-          <Detail label={ti("address")} value={order.address} />
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground">{ti("status")}</p>
-            <StatusBadge status={order.status} />
-          </div>
-          <Detail
-            label={ti("payment")}
-            value={order.isPaymentReceived ? ti("received") : ti("notReceived")}
-          />
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground">{ti("adRecord")}</p>
-            {(order.ad?.id ?? order.adId) ? (
-              <div>
-                <Link
-                  href={`/advertising/${order.ad?.id ?? order.adId}`}
-                  className="font-medium text-primary hover:underline"
-                >
-                  {order.ad?.adName ?? order.ad?.externalAdId ?? ti("adRecord")}
-                </Link>
-                <p className="text-xs text-muted-foreground">
-                  {ti("adDetailsTitle", { id: numberFormat(order.ad?.id ?? order.adId ?? 0) })}
-                </p>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-5">
+          <Card>
+            <CardHeader className="flex items-center justify-between">
+              <CardTitle>{ui("details")}</CardTitle>
+              <StatusBadge status={order.status} />
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <Detail label={ti("customerName")} value={order.customerName} />
+              <Detail label={ti("phone")} value={order.phone} />
+              <Detail label={ti("address")} value={order.address} />
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm text-muted-foreground">{ui("ad")}</p>
+                {(order.ad?.id ?? order.adId) ? (
+                  <Link href={`/advertising/${order.ad?.id ?? order.adId}`} className="font-medium wrap-anywhere underline underline-offset-4 hover:text-primary">
+                    {order.ad?.adName || order.ad?.externalAdId || ti("adRecord")}
+                  </Link>
+                ) : "—"}
               </div>
-            ) : (
-              <p className="font-medium">—</p>
-            )}
-          </div>
-          <Detail
-            label={ti("deliveryCharged")}
-            value={formatCurrency(Number(order.deliveryCharged), locale as "en" | "ar")}
-          />
-          <Detail
-            label={ti("deliveryCost")}
-            value={formatCurrency(Number(order.deliveryCost), locale as "en" | "ar")}
-          />
-          <Detail
-            label={ti("createdAt")}
-            value={new Intl.DateTimeFormat(locale, {
-              dateStyle: "medium",
-              timeStyle: "short",
-              numberingSystem: "latn",
-            }).format(new Date(order.createdAt))}
-          />
-          {order.deliveredAt && (
-            <Detail
-              label={ti("deliveredAt")}
-              value={new Intl.DateTimeFormat(locale, {
-                dateStyle: "medium",
-                timeStyle: "short",
-                numberingSystem: "latn",
-              }).format(new Date(order.deliveredAt))}
-            />
-          )}
-        </CardContent>
-      </Card>
-      <Card className="shadow-none">
-        <CardHeader className="border-b">
-          <CardTitle className="text-base font-semibold">{ti("orderItems")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {order.items.map((item, index) => (
-            <div
-              key={item.id ?? `${item.productId}-${index}`}
-              className="grid gap-3 rounded-md border p-4 sm:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]"
-            >
-              <div className="font-medium">
-                {item.productName ?? item.product?.name ?? ti("productNameUnavailable")}
-              </div>
-              <Detail label={ti("quantity")} value={numberFormat(item.quantity)} />
-              <Detail
-                label={ti("unitSalePrice")}
-                value={formatCurrency(Number(item.unitSalePrice), locale as "en" | "ar")}
-              />
-              <Detail
-                label={ti("unitCost")}
-                value={formatCurrency(Number(item.unitCost), locale as "en" | "ar")}
-              />
-              <Detail
-                label={ti("lineTotal")}
-                value={formatCurrency(item.quantity * Number(item.unitSalePrice), locale as "en" | "ar")}
-              />
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+              {[order.createdAt, order.deliveredAt].map((date, index) => date && (
+                <Detail key={index} label={ti(index === 0 ? "createdAt" : "deliveredAt")}
+                  value={new Intl.DateTimeFormat(locale, { timeZone: "Asia/Beirut",
+                    dateStyle: "medium", timeStyle: "short", numberingSystem: "latn",
+                  }).format(new Date(date))} />
+              ))}
+            </CardContent>
+          </Card>
+          <Card className="gap-2">
+            <CardHeader><CardTitle>{ti("orderItems")}</CardTitle></CardHeader>
+            <CardContent className="divide-y">
+              {order.items.map((item, index) => (
+                <div key={item.id ?? index} className="flex items-start gap-3 py-4">
+                  <ProductThumbnail urls={images(item)} className="size-14" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="font-medium wrap-anywhere"><bdi>{item.productName || item.product?.name || ti("productNameUnavailable")}</bdi></p>
+                    <p className="text-sm text-muted-foreground"><bdi dir="ltr">{numberFormat(item.quantity)} × {money(item.unitSalePrice)}</bdi></p>
+                    <p className="text-xs text-muted-foreground">{ti("unitCost")} <bdi>{money(item.unitCost)}</bdi></p>
+                  </div>
+                  <bdi className="text-sm font-semibold tabular-nums">{money(item.quantity * Number(item.unitSalePrice))}</bdi>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+        <Card>
+          <CardHeader><CardTitle>{ui("totals")}</CardTitle></CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            <div className="flex justify-between gap-3"><span>{ui("subtotal")}</span><bdi>{money(subtotal)}</bdi></div>
+            <div className="flex justify-between gap-3"><span>{ti("deliveryCharged")}</span><bdi>{money(order.deliveryCharged)}</bdi></div>
+            <div className="flex justify-between gap-3 border-t pt-4 text-base font-semibold"><span>{t("total")}</span><bdi>{money(orderTotal)}</bdi></div>
+            <div className="flex justify-between gap-3"><span>{ui("payment")}</span><strong>{order.isPaymentReceived ? ui("paid") : ui("unpaid")}</strong></div>
+            <div className="flex justify-between gap-3 border-t pt-4 text-muted-foreground"><span>{ti("deliveryCost")}</span><bdi>{money(order.deliveryCost)}</bdi></div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -176,7 +153,7 @@ function Detail({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="font-medium">{value}</p>
+      <p className="font-medium wrap-anywhere"><bdi>{value}</bdi></p>
     </div>
   );
 }

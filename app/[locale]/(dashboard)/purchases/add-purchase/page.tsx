@@ -13,6 +13,7 @@ import {
   getProducts,
   type CreatePurchaseInput,
 } from "@/lib/api";
+import { invalidatePurchase } from "@/lib/invalidate";
 import { useAppToast } from "@/lib/toast";
 
 export default function AddPurchasePage() {
@@ -37,11 +38,7 @@ export default function AddPurchasePage() {
     }) => createPurchase(data, invoice),
     onSuccess: async () => {
       toast.success("purchaseCreated");
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["purchases"] }),
-        queryClient.invalidateQueries({ queryKey: ["products"] }),
-        queryClient.invalidateQueries({ queryKey: ["reports"] }),
-      ]);
+      await invalidatePurchase(queryClient, "create");
       router.push("/purchases");
     },
     onError: (error) => toast.error(error, "createPurchase"),

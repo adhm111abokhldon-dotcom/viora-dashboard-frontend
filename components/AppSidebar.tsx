@@ -84,7 +84,7 @@ const navigation = [
     icon: Megaphone,
     descriptionKey: "advertisingSubtitle",
   },
-];
+] as const;
 
 export function AppSidebar() {
   const pathname = usePathname();

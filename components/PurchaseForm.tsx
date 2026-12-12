@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Trash2 } from "lucide-react";
 
+import { beirutToday, toDateKey } from "@/lib/date-range";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -63,7 +64,7 @@ export default function PurchaseForm({
   );
   const [purchaseDate, setPurchaseDate] = useState(
     initialPurchase?.purchaseDate.slice(0, 10) ??
-      new Date().toISOString().slice(0, 10),
+      toDateKey(beirutToday()),
   );
   const [notes, setNotes] = useState(initialPurchase?.notes ?? "");
   const [deliveryCost, setDeliveryCost] = useState(

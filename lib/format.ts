@@ -26,12 +26,9 @@ import type { Locale } from "next-intl";
 export function formatCurrency(
   value: number,
   locale: Locale,
-  options?: Intl.NumberFormatOptions,
+  options: Intl.NumberFormatOptions = { minimumFractionDigits: 2, maximumFractionDigits: 2 },
 ) {
-  return `$${formatNumber(value, locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return `$${formatNumber(value, locale, options)}`;
 }
 
 /*
@@ -52,6 +49,7 @@ export function formatDate(value: string | Date, locale: AppLocale): string {
   const date = typeof value === "string" ? new Date(value) : value;
 
   return new Intl.DateTimeFormat(locale, {
+    timeZone: "Asia/Beirut",
     month: "short",
     day: "numeric",
     year: "numeric",

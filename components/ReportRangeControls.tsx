@@ -63,7 +63,7 @@ export function ReportRangeControls({
           value={range.activeWindow}
           onChange={range.selectCustom}
           active={range.selection === "custom"}
-          emptyLabel={t("ranges.max")}
+          emptyLabel={t("ranges.custom")}
           className="w-full sm:w-auto"
         />
       </div>

@@ -16,6 +16,7 @@ import {
   type CreatePurchaseInput,
   type UpdatePurchaseInput,
 } from "@/lib/api";
+import { invalidatePurchase } from "@/lib/invalidate";
 import { useAppToast } from "@/lib/toast";
 
 function toUpdateData(data: CreatePurchaseInput): UpdatePurchaseInput {
@@ -66,12 +67,7 @@ export default function EditPurchasePage() {
       updatePurchase(id, toUpdateData(data)),
     onSuccess: async () => {
       toast.success("purchaseUpdated");
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["purchase", id] }),
-        queryClient.invalidateQueries({ queryKey: ["purchases"] }),
-        queryClient.invalidateQueries({ queryKey: ["products"] }),
-        queryClient.invalidateQueries({ queryKey: ["reports"] }),
-      ]);
+      await invalidatePurchase(queryClient, "edit", id);
       router.push(`/purchases/${id}`);
     },
     onError: (error) => toast.error(error, "updatePurchase"),

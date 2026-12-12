@@ -30,6 +30,7 @@ import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
 import { deletePurchase, getPurchase } from "@/lib/api";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
+import { invalidatePurchase } from "@/lib/invalidate";
 import { useAppToast } from "@/lib/toast";
 
 export default function PurchaseDetailPage() {
@@ -43,25 +44,21 @@ export default function PurchaseDetailPage() {
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const purchaseQuery = useQuery({
-    queryKey: ["purchase", id],
-    queryFn: () => getPurchase(id),
-    enabled: Number.isInteger(id) && id > 0,
-    staleTime: 60_000,
-  });
-
   const deleteMutation = useMutation({
     mutationFn: () => deletePurchase(id),
     onSuccess: async () => {
       toast.success("purchaseDeleted");
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["purchases"] }),
-        queryClient.invalidateQueries({ queryKey: ["products"] }),
-        queryClient.invalidateQueries({ queryKey: ["reports"] }),
-      ]);
+      await invalidatePurchase(queryClient, "delete", id);
       router.push("/purchases");
     },
     onError: (error) => toast.error(error, "deletePurchase"),
+  });
+
+  const purchaseQuery = useQuery({
+    queryKey: ["purchase", id],
+    queryFn: () => getPurchase(id),
+    enabled: Number.isInteger(id) && id > 0 && !deleteMutation.isPending && !deleteMutation.isSuccess,
+    staleTime: 60_000,
   });
 
   if (!Number.isInteger(id) || id < 1) {

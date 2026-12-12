@@ -112,9 +112,9 @@ export default function DashboardPage() {
   const isStale = summaryQuery.isPlaceholderData;
 
   const statusCounts = {
-    pending: summaryQuery.data?.pending ?? 0,
-    delivered: summaryQuery.data?.delivered ?? 0,
-    cancelled: summaryQuery.data?.cancelled ?? 0,
+    pending: toMetric(summaryQuery.data?.pending),
+    delivered: toMetric(summaryQuery.data?.delivered),
+    cancelled: toMetric(summaryQuery.data?.cancelled),
   };
 
   // ---- Render --------------------------------------------------------------

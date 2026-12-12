@@ -1,16 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useReportRange } from "@/hooks/use-report-range";
+import { ReportRangeControls } from "@/components/ReportRangeControls";
+import { FilterSelect } from "@/components/FilterSelect";
+import { Pagination } from "@/components/ui/Pagination";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  DollarSign,
   Megaphone,
   RefreshCw,
   Search,
-  ShoppingBag,
-  TrendingDown,
-  TrendingUp,
 } from "lucide-react";
 
 import AdvertisingTrendChart from "@/components/AdvertisingTrendChart";
@@ -45,28 +45,15 @@ import {
 } from "@/components/ui/table";
 import { Link } from "@/i18n/navigation";
 import {
-  getAds,
+  getAdsPage,
   getAdvertisingPerformanceList,
   getSalesByDayReport,
   syncAds,
   type Ad,
-  type DateRange,
   type JsonValue,
-  type ReportRange,
 } from "@/lib/api";
 import { formatCurrency, formatNumber, type AppLocale } from "@/lib/format";
 import { useAppToast } from "@/lib/toast";
-
-const RANGE_OPTIONS: ReportRange[] = [
-  "today",
-  "yesterday",
-  "last-7-days",
-  "last-30-days",
-  "this-month",
-  "last-month",
-  "max",
-  "custom",
-];
 
 type JsonRecord = Record<string, JsonValue>;
 type SortKey = "spend" | "costPerDelivered" | "netProfit";
@@ -104,7 +91,7 @@ function readMetric(
   const record = asRecord(row);
   const summary = asRecord(record?.summary);
 
-  return record?.[key] ?? summary?.[key];
+  return summary?.[key] ?? record?.[key];
 }
 
 function readAdId(value: unknown): number | undefined {
@@ -121,13 +108,7 @@ function buildAdRows(
 ): AdRow[] {
   const rows = new Map<number, AdRow>();
 
-  for (const ad of ads ?? []) {
-    rows.set(ad.id, {
-      id: ad.id,
-      adName: ad.adName,
-      externalAdId: ad.externalAdId,
-    });
-  }
+  const names = new Map(ads?.map((ad) => [ad.id, ad]));
 
   for (const entry of performance ?? []) {
     const id = readAdId(entry);
@@ -136,7 +117,7 @@ function buildAdRows(
       continue;
     }
 
-    const row = rows.get(id) ?? { id };
+    const row: AdRow = { ...names.get(id), id };
     row.performance = entry;
 
     const record = asRecord(entry);
@@ -191,14 +172,7 @@ function deliveredOrderCount(row: AdRow): number | undefined {
 }
 
 function costPerDeliveredOrder(row: AdRow): number | undefined {
-  const spend = adSpend(row);
-  const deliveredOrders = deliveredOrderCount(row);
-
-  return spend !== undefined &&
-    deliveredOrders !== undefined &&
-    deliveredOrders > 0
-    ? spend / deliveredOrders
-    : undefined;
+  return metricNumber(readMetric(row.performance, "costPerDeliveredOrder"));
 }
 
 export default function AdvertisingOverview() {
@@ -210,32 +184,45 @@ export default function AdvertisingOverview() {
   const queryClient = useQueryClient();
   const toast = useAppToast();
 
-  const [range, setRange] = useState<ReportRange>("last-7-days");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [page, setPage] = useState(1);
+  const range = useReportRange("last-7-days", () => setPage(1));
+  const dateRange = range.apiRange ?? {};
+  const enabled = Boolean(range.apiRange);
+  const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
+  const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
+  const limit = 20;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchText.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
   const [sortKey, setSortKey] = useState<SortKey>("netProfit");
   const [syncOpen, setSyncOpen] = useState(false);
 
-  const customRangeInvalid =
-    range === "custom" && Boolean(from && to && from > to);
-
-  const enabled = range !== "custom" || Boolean(from && to && from <= to);
-
-  const dateRange: DateRange = {
-    range,
-    ...(range === "custom" && from && to ? { from, to } : {}),
+  const filters = {
+    search: search || undefined,
+    status: status === "all" ? undefined : status,
   };
-
+  const performanceFilters = {
+    ...dateRange,
+    ...filters,
+    adsPage: page,
+    adsLimit: limit,
+    limit: 1, // Linked orders are paginated separately on the detail page.
+  };
   const adsQuery = useQuery({
-    queryKey: ["ads"],
-    queryFn: getAds,
+    queryKey: ["ads", page, limit, filters],
+    queryFn: () => getAdsPage(page, limit, filters),
     staleTime: 30_000,
   });
 
   const performanceQuery = useQuery({
-    queryKey: ["advertisingPerformance", "overview", dateRange],
-    queryFn: () => getAdvertisingPerformanceList(dateRange),
+    queryKey: ["advertisingPerformance", "overview", performanceFilters],
+    queryFn: () => getAdvertisingPerformanceList(performanceFilters),
     enabled,
     staleTime: 30_000,
   });
@@ -260,7 +247,7 @@ export default function AdvertisingOverview() {
           queryKey: ["advertisingPerformance"],
         }),
         queryClient.invalidateQueries({ queryKey: ["reports"] }),
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["ad"] }),
       ]);
     },
 
@@ -268,19 +255,12 @@ export default function AdvertisingOverview() {
   });
 
   const adRows = useMemo(
-    () => buildAdRows(adsQuery.data, performanceQuery.data?.data),
+    () => buildAdRows(adsQuery.data?.data, performanceQuery.data?.data),
     [adsQuery.data, performanceQuery.data],
   );
 
   const visibleRows = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-
-    const filtered = adRows.filter((row: AdRow) =>
-      `${row.id} ${row.adName ?? ""} ${row.externalAdId ?? ""}`
-        .toLocaleLowerCase()
-        .includes(query),
-    );
-
+    const filtered = [...adRows];
     const valueForRow = (row: AdRow) =>
       sortKey === "spend"
         ? adSpend(row)
@@ -306,7 +286,8 @@ export default function AdvertisingOverview() {
         ? leftValue - rightValue
         : rightValue - leftValue;
     });
-  }, [adRows, search, sortKey]);
+  }, [adRows, sortKey]);
+  const meta = performanceQuery.data?.meta;
 
   const summary = performanceQuery.data?.summary;
 
@@ -317,7 +298,6 @@ export default function AdvertisingOverview() {
 
   const totalSpend = metricNumber(summary?.advertisingSpend);
   const deliveredOrders = metricNumber(summary?.deliveredOrders);
-  const summaryNetProfit = metricNumber(summary?.netProfitAfterAdvertising);
 
   const summaryCostPerDeliveredOrder =
     totalSpend !== undefined &&
@@ -350,34 +330,18 @@ export default function AdvertisingOverview() {
     {
       label: ti("advertisingSpend"),
       value: money(summary?.advertisingSpend),
-      icon: DollarSign,
-      tone: "warning",
     },
     {
-      label: ti("deliveredOrders"),
+      label: ti("deliveredInRange"),
       value: count(summary?.deliveredOrders),
-      icon: ShoppingBag,
-      tone: "success",
     },
     {
       label: ti("spendPerDeliveredOrder"),
       value: summaryCostPerDeliveredOrder,
-      icon: DollarSign,
-      tone: "default",
     },
     {
-      label: ti("netProfitAfterAdvertising"),
+      label: ti("adProfit"),
       value: money(summary?.netProfitAfterAdvertising),
-      icon:
-        summaryNetProfit !== undefined && summaryNetProfit < 0
-          ? TrendingDown
-          : TrendingUp,
-      tone:
-        summaryNetProfit === undefined
-          ? "default"
-          : summaryNetProfit < 0
-            ? "destructive"
-            : "success",
     },
   ] as const;
 
@@ -419,7 +383,29 @@ export default function AdvertisingOverview() {
         </CardContent>
       </Card>
 
-      {/* Performance summary */}
+      <ReportRangeControls range={range} showComparison={false} />
+      <div className="flex flex-wrap items-center gap-2">
+        {(["all", "active", "inactive"] as const).map((view) => (
+          <Button
+            key={view}
+            variant={status === view ? "default" : "outline"}
+            aria-pressed={status === view}
+            onClick={() => { setStatus(view); setPage(1); }}
+          >
+            {ti(view === "all" ? "all" : view === "active" ? "activeAds" : "inactiveAds")}
+          </Button>
+        ))}
+        <label className="relative w-full sm:ms-auto sm:max-w-xs">
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            placeholder={ti("searchAds")}
+            aria-label={ti("searchAds")}
+            className="ps-9"
+          />
+        </label>
+      </div>
       <Card className="shadow-none">
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1">
@@ -430,67 +416,9 @@ export default function AdvertisingOverview() {
             <CardDescription>{ti("performanceDescription")}</CardDescription>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="space-y-1.5 text-sm font-medium">
-              <span>{ti("dateRange")}</span>
-
-              <select
-                className="h-9 w-full min-w-40 rounded-md border border-input bg-background px-3"
-                value={range}
-                onChange={(event) => {
-                  const nextRange = event.target.value as ReportRange;
-
-                  setRange(nextRange);
-
-                  if (nextRange !== "custom") {
-                    setFrom("");
-                    setTo("");
-                  }
-                }}
-              >
-                {RANGE_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {ti(`ranges.${option}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {range === "custom" && (
-              <>
-                <label className="space-y-1.5 text-sm font-medium">
-                  <span>{ti("from")}</span>
-
-                  <Input
-                    type="date"
-                    value={from}
-                    max={to || undefined}
-                    onChange={(event) => setFrom(event.target.value)}
-                  />
-                </label>
-
-                <label className="space-y-1.5 text-sm font-medium">
-                  <span>{ti("to")}</span>
-
-                  <Input
-                    type="date"
-                    value={to}
-                    min={from || undefined}
-                    onChange={(event) => setTo(event.target.value)}
-                  />
-                </label>
-              </>
-            )}
-          </div>
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {customRangeInvalid && (
-            <p role="alert" className="text-sm text-destructive">
-              {ti("invalidDateRange")}
-            </p>
-          )}
-
           {!enabled ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               {ti("chooseCustomDates")}
@@ -562,7 +490,7 @@ export default function AdvertisingOverview() {
               labels={{
                 spend: ti("windsorSpend"),
                 revenue: ti("productRevenue"),
-                netProfit: ti("netProfitAfterAdvertising"),
+                netProfit: ti("storeProfit"),
               }}
               emptyMessage={ti("noDailyPerformance")}
             />
@@ -581,42 +509,22 @@ export default function AdvertisingOverview() {
             <CardDescription>{ti("adsTableDescription")}</CardDescription>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="relative">
-              <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={ti("searchAds")}
-                aria-label={ti("searchAds")}
-                className="ps-9"
-              />
-            </label>
-
-            <label className="space-y-1">
-              <span className="sr-only">{ti("sortAds")}</span>
-
-              <select
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={sortKey}
-                aria-label={ti("sortAds")}
-                onChange={(event) => setSortKey(event.target.value as SortKey)}
-              >
-                <option value="netProfit">{ti("sortByNetProfit")}</option>
-
-                <option value="spend">{ti("sortBySpend")}</option>
-
-                <option value="costPerDelivered">
-                  {ti("sortByCostPerDelivered")}
-                </option>
-              </select>
-            </label>
-          </div>
+          <FilterSelect<SortKey>
+            label={ti("sortAds")}
+            value={sortKey}
+            onChange={setSortKey}
+            options={[
+              { value: "netProfit", label: ti("sortByNetProfit") },
+              { value: "spend", label: ti("sortBySpend") },
+              { value: "costPerDelivered", label: ti("sortByCostPerDelivered") },
+            ]}
+          />
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {performanceQuery.isPending && !performanceQuery.data ? (
+          {adsQuery.isError ? (
+            <ErrorState description={te("fetchAdvertising")} onRetry={() => void adsQuery.refetch()} />
+          ) : adsQuery.isPending || (performanceQuery.isPending && !performanceQuery.data) ? (
             <div className="space-y-3">
               {Array.from({ length: 5 }, (_, index) => (
                 <div
@@ -651,9 +559,9 @@ export default function AdvertisingOverview() {
                       <TableHead>{ti("adRecord")}</TableHead>
                       <TableHead>{ti("advertisingSpend")}</TableHead>
                       <TableHead>{ti("linkedOrders")}</TableHead>
-                      <TableHead>{ti("deliveredOrders")}</TableHead>
+                      <TableHead>{ti("deliveredInRange")}</TableHead>
                       <TableHead>{ti("spendPerDeliveredOrder")}</TableHead>
-                      <TableHead>{ti("netProfitAfterAdvertising")}</TableHead>
+                      <TableHead>{ti("adProfit")}</TableHead>
                     </TableRow>
                   </TableHeader>
 
@@ -775,7 +683,7 @@ export default function AdvertisingOverview() {
 
                           <div>
                             <p className="text-xs text-muted-foreground">
-                              {ti("deliveredOrders")}
+                              {ti("deliveredInRange")}
                             </p>
 
                             <p className="mt-1 font-medium tabular-nums">
@@ -799,6 +707,19 @@ export default function AdvertisingOverview() {
                 })}
               </div>
             </>
+          )}
+          {meta && meta.totalPages > 1 && (
+            <Pagination
+              currentPage={meta.page}
+              totalPages={meta.totalPages}
+              hasPreviousPage={meta.page > 1}
+              hasNextPage={meta.page < meta.totalPages}
+              onPrevious={() => setPage(meta.page - 1)}
+              onNext={() => setPage(meta.page + 1)}
+              onFirst={() => setPage(1)}
+              onLast={() => setPage(meta.totalPages)}
+              isFetching={performanceQuery.isFetching || adsQuery.isFetching}
+            />
           )}
         </CardContent>
       </Card>

@@ -2,7 +2,7 @@ import { ApiError } from "@/lib/api";
 
 export function apiErrorMessage(
   error: unknown,
-  translate: (key: string) => string,
+  translate: (key: "apiUnavailable" | "serverError") => string,
   fallback: string,
 ): string {
   if (error instanceof ApiError && error.status === 0) {

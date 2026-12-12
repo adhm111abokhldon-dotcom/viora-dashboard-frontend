@@ -19,10 +19,8 @@ export default function ErrorState({
   const tc = useTranslations("common");
 
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border px-6 py-14 text-center">
-      <div className="flex size-11 items-center justify-center rounded-full border border-destructive/30 bg-destructive/10">
-        <AlertTriangle className="size-5 text-destructive" />
-      </div>
+    <div className="flex flex-col items-center justify-center gap-3 rounded-lg border px-6 py-14 text-center">
+      <AlertTriangle className="size-4 text-destructive" />
 
       <div className="space-y-1">
         <p className="font-medium">{title ?? t("title")}</p>

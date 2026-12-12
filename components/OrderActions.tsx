@@ -24,18 +24,11 @@ import {
 import { Link } from "@/i18n/navigation";
 import type { Order } from "@/lib/api";
 import { orderStatusText } from "@/lib/status";
+import { useOrderStatusMutation } from "@/hooks/use-order-status-mutation";
 
-export default function OrderActions({
-  order,
-  isUpdating,
-  onDeliver,
-  onCancel,
-}: {
-  order: Order;
-  isUpdating: boolean;
-  onDeliver: (id: number) => void;
-  onCancel: (id: number) => void;
-}) {
+export default function OrderActions({ order }: { order: Order }) {
+  const mutation = useOrderStatusMutation();
+  const isUpdating = mutation.isPending;
   const t = useTranslations("orders.actions");
   const tc = useTranslations("common");
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -57,17 +50,27 @@ export default function OrderActions({
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem
-            render={<Link href={`/orders/${order.id}/edit`} />}
-          >
-            {t("edit")}
-          </DropdownMenuItem>
+          {order.status === "delivered" && (
+            <DropdownMenuItem
+              disabled={isUpdating}
+              onClick={() => mutation.mutate({
+                id: order.id,
+                action: "collection",
+                received: !order.isPaymentReceived,
+              })}
+            >
+              {t(order.isPaymentReceived ? "undoCollection" : "collect")}
+            </DropdownMenuItem>
+          )}
           {order.status === "pending" && (
             <>
+              <DropdownMenuItem render={<Link href={`/orders/${order.id}/edit`} />}>
+                {t("edit")}
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 disabled={isUpdating}
-                onClick={() => onDeliver(order.id)}
+                onClick={() => mutation.mutate({ id: order.id, action: "deliver" })}
               >
                 <CheckCircle2
                   className={`size-4 ${orderStatusText.delivered}`}
@@ -83,11 +86,8 @@ export default function OrderActions({
               </DropdownMenuItem>
             </>
           )}
-          {order.status !== "pending" && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled>{t("noChanges")}</DropdownMenuItem>
-            </>
+          {order.status === "cancelled" && (
+            <DropdownMenuItem disabled>{t("noChanges")}</DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -110,7 +110,7 @@ export default function OrderActions({
               variant="destructive"
               disabled={isUpdating}
               onClick={() => {
-                onCancel(order.id);
+                mutation.mutate({ id: order.id, action: "cancel" });
                 setCancelOpen(false);
               }}
             >

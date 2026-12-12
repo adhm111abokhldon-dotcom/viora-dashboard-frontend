@@ -41,7 +41,7 @@ export function useAppToast() {
     },
 
     /** `fallbackKey` is a key inside the "errors" namespace. */
-    error(error: unknown, fallbackKey: string) {
+    error(error: unknown, fallbackKey: Parameters<typeof te>[0]) {
       toast.error(apiErrorMessage(error, te, te(fallbackKey)));
     },
   };

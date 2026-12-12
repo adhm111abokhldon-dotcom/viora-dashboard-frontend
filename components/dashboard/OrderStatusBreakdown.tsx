@@ -14,7 +14,7 @@ import { ORDER_STATUS_COLOR, ORDER_STATUSES, type OrderStatus } from "@/lib/orde
 import { cn } from "@/lib/utils";
 
 interface OrderStatusBreakdownProps {
-  counts: Record<OrderStatus, number>;
+  counts: Record<OrderStatus, number | undefined>;
   isLoading: boolean;
   dimmed?: boolean;
 }
@@ -24,7 +24,10 @@ export function OrderStatusBreakdown({ counts, isLoading, dimmed = false }: Orde
   const tStatus = useTranslations("status");
   const locale = useLocale();
 
-  const total = ORDER_STATUSES.reduce((sum :number , status:OrderStatus) => sum + counts[status], 0);
+  const { pending, delivered, cancelled } = counts;
+  const total = pending === undefined || delivered === undefined || cancelled === undefined
+    ? undefined
+    : pending + delivered + cancelled;
 
   return (
     <Card className={cn("h-full shadow-none transition-opacity", dimmed && "opacity-60")}>
@@ -35,7 +38,8 @@ export function OrderStatusBreakdown({ counts, isLoading, dimmed = false }: Orde
 
       <CardContent className="space-y-6 p-5">
         {ORDER_STATUSES.map((status:OrderStatus) => {
-          const share = total > 0 ? counts[status] / total : 0;
+          const value = counts[status];
+          const share = total && value !== undefined ? value / total : undefined;
 
           return (
             <div key={status} className="space-y-2">
@@ -49,9 +53,9 @@ export function OrderStatusBreakdown({ counts, isLoading, dimmed = false }: Orde
                   <span className="h-4 w-14 animate-pulse rounded bg-muted" />
                 ) : (
                   <span className="font-semibold tabular-nums">
-                    {formatNumber(counts[status], locale)}
+                    {value === undefined ? "—" : formatNumber(value, locale)}
                     <span className="ms-1 font-normal text-muted-foreground">
-                      ({formatNumber(share, locale, { style: "percent", maximumFractionDigits: 0 })})
+                      {share !== undefined && "(" + formatNumber(share, locale, { style: "percent", maximumFractionDigits: 0 }) + ")"}
                     </span>
                   </span>
                 )}
@@ -63,7 +67,7 @@ export function OrderStatusBreakdown({ counts, isLoading, dimmed = false }: Orde
                     "h-full transition-[width] duration-500 ease-out motion-reduce:transition-none",
                     ORDER_STATUS_COLOR[status],
                   )}
-                  style={{ width: `${share * 100}%` }}
+                  style={{ width: `${(share ?? 0) * 100}%` }}
                 />
               </div>
             </div>
@@ -73,7 +77,7 @@ export function OrderStatusBreakdown({ counts, isLoading, dimmed = false }: Orde
         <div className="flex items-center justify-between border-t pt-4 text-sm">
           <span className="text-muted-foreground">{t("totalOrders")}</span>
           <span className="font-bold tabular-nums">
-            {isLoading ? "—" : formatNumber(total, locale)}
+            {isLoading || total === undefined ? "—" : formatNumber(total, locale)}
           </span>
         </div>
       </CardContent>

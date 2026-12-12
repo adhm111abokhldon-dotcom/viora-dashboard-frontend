@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import PageHeader from "@/components/PageHeader";
 
 export default function ProductPerformancePage() {
@@ -15,9 +15,6 @@ export default function ProductPerformancePage() {
     <div className="space-y-6">
       <PageHeader title={ti("productPerformanceUnavailableTitle")} />
       <Card>
-        <CardHeader>
-          <CardTitle>{ti("productPerformanceUnavailableTitle")}</CardTitle>
-        </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
             {ti("productPerformanceUnavailable")}

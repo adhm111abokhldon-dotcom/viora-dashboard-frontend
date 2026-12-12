@@ -55,11 +55,20 @@ export function parseDateKey(key: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** Represent Beirut's calendar day in the browser-local dates used by DayPicker. */
+export function beirutToday(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Beirut", year: "numeric", month: "numeric", day: "numeric",
+  }).formatToParts(now);
+  const part = (key: string) => Number(parts.find((p) => p.type === key)?.value);
+  return new Date(part("year"), part("month") - 1, part("day"));
+}
+
 export function getPresetWindow(
   preset: PresetRange,
   now: Date = new Date(),
 ): DateWindow | null {
-  const today = startOfDay(now);
+  const today = beirutToday(now);
   const year = today.getFullYear();
   const month = today.getMonth();
 
@@ -121,7 +130,7 @@ export function toApiRange(
   window: DateWindow | null,
 ): ApiDateRange | null {
   if (selection === "max") return { range: "max" };
-  if (!window) return null;
+  if (!window || window.from > window.to) return null;
 
   return {
     range: "custom",
@@ -134,7 +143,7 @@ export function formatWindow(
   window: { from?: Date; to?: Date } | null | undefined,
   locale: string,
 ): string | null {
-  if (!window?.from) return null;
+  if (!window?.from || (window.to && window.from > window.to)) return null;
 
   const formatter = new Intl.DateTimeFormat(locale, {
     day: "numeric",

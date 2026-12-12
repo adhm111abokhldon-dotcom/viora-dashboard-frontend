@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { type Locale, useLocale, useTranslations } from "next-intl";
 
 import {
   Card,
@@ -25,7 +25,7 @@ interface RowProps {
   /** Color the total green/red by its sign. */
   signed?: boolean;
   isLoading: boolean;
-  locale: string;
+  locale: Locale;
 }
 
 function Row({ label, value, kind = "add", signed = false, isLoading, locale }: RowProps) {

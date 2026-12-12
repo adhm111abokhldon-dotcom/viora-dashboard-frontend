@@ -79,7 +79,7 @@ const themes = [
     labelKey: "oneDark",
     icon: Palette,
   },
-];
+] as const;
 
 export function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();

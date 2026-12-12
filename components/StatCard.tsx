@@ -10,25 +10,6 @@ import { cn } from "@/lib/utils";
 
 export type StatTone = "primary" | "success" | "warning" | "destructive";
 
-const toneStyles: Record<StatTone, { icon: string; border: string }> = {
-  primary: {
-    icon: "bg-primary text-primary-foreground",
-    border: "border-s-primary",
-  },
-  success: {
-    icon: "bg-success text-success-foreground",
-    border: "border-s-success",
-  },
-  warning: {
-    icon: "bg-warning text-warning-foreground",
-    border: "border-s-warning",
-  },
-  destructive: {
-    icon: "bg-destructive text-destructive-foreground",
-    border: "border-s-destructive",
-  },
-};
-
 interface StatCardProps {
   label?: string;
   title?: string | number;
@@ -50,14 +31,12 @@ export default function StatCard({
   hint,
   description,
   icon: Icon,
-  tone = "primary",
   change,
   higherIsBetter = true,
   isLoading = false,
   dimmed = false,
 }: StatCardProps) {
   const locale = useLocale();
-  const styles = toneStyles[tone];
 
   const cardLabel = label ?? title ?? "";
   const cardHint = hint ?? description;
@@ -85,19 +64,11 @@ export default function StatCard({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-start  gap-4 rounded-lg border border-s-4 bg-card px-5 py-5 transition-opacity",
-        styles.border,
-        dimmed && "opacity-60",
+        "flex min-w-0 items-start gap-3 rounded-lg border bg-card p-5",
+        dimmed && "text-muted-foreground",
       )}
     >
-      <div
-        className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded-md",
-          styles.icon,
-        )}
-      >
-        <Icon className="size-5" aria-hidden="true" />
-      </div>
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 
       <div className="min-w-0 flex-1">
         <p className=" text-sm font-medium text-muted-foreground">

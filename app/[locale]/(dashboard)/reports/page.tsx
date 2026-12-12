@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useReportRange } from "@/hooks/use-report-range";
+import { ReportRangeControls } from "@/components/ReportRangeControls";
+import { FinancialBreakdown } from "@/components/dashboard/FinancialBreakdown";
+import { toMetric as metricNumber } from "@/lib/metrics";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
@@ -43,23 +46,10 @@ import {
   getSalesByDayReport,
   getSummaryReport,
   getTopProductsReport,
-  type DateRange,
   type ReportMetric,
-  type ReportRange,
 } from "@/lib/api";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { containerVariants, itemVariants } from "@/lib/motion";
-
-const RANGE_OPTIONS: ReportRange[] = [
-  "today",
-  "yesterday",
-  "last-7-days",
-  "last-30-days",
-  "this-month",
-  "last-month",
-  "max",
-  "custom",
-];
 
 type SummaryTone = "primary" | "success" | "warning" | "destructive";
 
@@ -142,14 +132,6 @@ function MetricTile({
   );
 }
 
-function metricNumber(value: ReportMetric | undefined): number | undefined {
-  if (value === undefined || value === "") {
-    return undefined;
-  }
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
 function metricText(value: ReportMetric | undefined, locale: "en" | "ar") {
   const parsed = metricNumber(value);
   return parsed === undefined ? "—" : formatCurrency(parsed, locale);
@@ -161,14 +143,13 @@ export default function ReportsPage() {
   const tStatus = useTranslations("status");
   const te = useTranslations("errors");
   const locale = useLocale() as "en" | "ar";
-  const [range, setRange] = useState<ReportRange>("last-7-days");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const enabled = range !== "custom" || Boolean(from && to);
-  const dateRange: DateRange = {
-    range,
-    ...(range === "custom" && from && to ? { from, to } : {}),
-  };
+  const range = useReportRange();
+  const enabled = Boolean(range.apiRange);
+  const dateRange = range.apiRange ?? {};
+  function count(value: unknown) {
+    const number = metricNumber(value);
+    return number === undefined ? "—" : formatNumber(number, locale);
+  }
 
   const summaryQuery = useQuery({
     queryKey: ["reports", "summary", dateRange],
@@ -196,29 +177,14 @@ export default function ReportsPage() {
     enabled,
   });
 
-  if (summaryQuery.isPending && enabled) {
-    return <ReportsLoading />;
-  }
-  if (summaryQuery.isError || (enabled && !summaryQuery.data)) {
-    return (
-      <div className="mx-auto w-full max-w-400 space-y-6">
-        <PageHeader title={t("title")} description={t("description")} />
-        <ErrorState
-          description={te("reports")}
-          onRetry={() => void summaryQuery.refetch()}
-        />
-      </div>
-    );
-  }
-
   const report = summaryQuery.data;
   const summary = report?.summary;
   const netProfit = metricNumber(summary?.netProfitAfterAdvertising);
-  const totalOrders = summary?.totalOrders ?? 0;
+  const totalOrders = metricNumber(summary?.totalOrders);
   const statusData = [
-    { key: "delivered", label: tStatus("delivered"), value: report?.delivered ?? 0, color: "var(--success)" },
-    { key: "pending", label: tStatus("pending"), value: report?.pending ?? 0, color: "var(--warning)" },
-    { key: "cancelled", label: tStatus("cancelled"), value: report?.cancelled ?? 0, color: "var(--destructive)" },
+    { key: "delivered", label: tStatus("delivered"), value: metricNumber(report?.delivered), color: "var(--success)" },
+    { key: "pending", label: tStatus("pending"), value: metricNumber(report?.pending), color: "var(--warning)" },
+    { key: "cancelled", label: tStatus("cancelled"), value: metricNumber(report?.cancelled), color: "var(--destructive)" },
   ];
   const statusChartConfig = {
     delivered: { label: tStatus("delivered"), color: "var(--success)" },
@@ -249,133 +215,45 @@ export default function ReportsPage() {
         <PageHeader
           title={t("title")}
           description={t("description")}
-          actions={
-            <label className="space-y-1.5 text-sm font-medium">
-              <span className="sr-only">{ti("dateRange")}</span>
-              <select
-                className="h-9 min-w-44 rounded-md border border-input bg-background px-3"
-                value={range}
-                onChange={(event) => setRange(event.target.value as ReportRange)}
-              >
-                {RANGE_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {ti(`ranges.${option}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          }
         />
+        <ReportRangeControls range={range} showComparison={false} />
       </motion.div>
-
-      {range === "custom" && (
-        <motion.div variants={itemVariants} className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-2 text-sm font-medium">
-            <span>{ti("from")}</span>
-            <input
-              type="date"
-              className="h-9 w-full rounded-md border border-input bg-background px-3"
-              value={from}
-              onChange={(event) => setFrom(event.target.value)}
-            />
-          </label>
-          <label className="space-y-2 text-sm font-medium">
-            <span>{ti("to")}</span>
-            <input
-              type="date"
-              className="h-9 w-full rounded-md border border-input bg-background px-3"
-              value={to}
-              onChange={(event) => setTo(event.target.value)}
-            />
-          </label>
-        </motion.div>
-      )}
-
-      {!enabled ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {ti("chooseCustomDates")}
-        </p>
+      {summaryQuery.isPending ? (
+        <ReportsLoading />
+      ) : summaryQuery.isError ? (
+        <ErrorState description={te("reports")} onRetry={() => void summaryQuery.refetch()} />
       ) : (
         <>
           <motion.div variants={itemVariants} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryCard
               label={t("productSales")}
               value={metricText(summary?.productRevenue, locale)}
-              hint={t("productSales")}
+              hint={ti("deliveredBasis")}
               icon={DollarSign}
             />
             <SummaryCard
-              label={ti("netProfit")}
+              label={ti("storeProfit")}
               value={metricText(summary?.netProfitAfterAdvertising, locale)}
-              hint={t("netProfitAfterAds")}
+              hint={ti("deliveredBasis")}
               icon={TrendingUp}
-              tone={netProfit !== undefined && netProfit < 0 ? "destructive" : "success"}
+              tone={netProfit === undefined ? "primary" : netProfit < 0 ? "destructive" : "success"}
             />
             <SummaryCard
               label={t("totalOrders")}
-              value={formatNumber(totalOrders, locale)}
-              hint={`${formatNumber(summary?.deliveredOrders ?? 0, locale)} ${tStatus("delivered").toLowerCase()}`}
+              value={count(totalOrders)}
+              hint={ti("createdBasis")}
               icon={ShoppingBag}
             />
             <SummaryCard
               label={ti("productCount")}
-              value={formatNumber(report?.productCount ?? 0, locale)}
-              hint={ti("businessSummary")}
+              value={count(report?.productCount)}
+              hint={ti("deliveredBasis")}
               icon={Package}
             />
           </motion.div>
 
           <motion.div variants={itemVariants}>
-            <Card className="shadow-none">
-              <CardHeader className="gap-1 border-b">
-                <CardTitle className="text-base font-semibold">{t("moneyFlowTitle")}</CardTitle>
-                <CardDescription>{t("moneyFlowDescription")}</CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-6 pt-5 sm:grid-cols-2">
-                <div className="space-y-3">
-                  {[
-                    [t("productSales"), summary?.productRevenue, "plus"],
-                    [ti("productCost"), summary?.productCost, "minus"],
-                    [ti("deliveryCost"), summary?.actualDeliveryCost, "minus"],
-                    [ti("profitBeforeAdvertising"), summary?.profitBeforeAdvertising, "total"],
-                  ].map(([label, value, kind]) => (
-                    <div
-                      key={label as string}
-                      className={`flex items-baseline justify-between gap-4 ${kind === "total" ? "border-t pt-3" : ""}`}
-                    >
-                      <span className={kind === "total" ? "text-sm font-semibold" : "text-sm text-muted-foreground"}>
-                        {label}
-                      </span>
-                      <span className={`text-sm tabular-nums ${kind === "total" ? "font-semibold text-success" : ""}`}>
-                        {kind === "minus" ? "−" : ""}
-                        {metricText(value as ReportMetric | undefined, locale)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <div className="space-y-3">
-                  {[
-                    [t("deliveryCollected"), summary?.deliveryCharged],
-                    [t("advertisingSpend"), summary?.advertisingSpend],
-                    [ti("allocatedAdvertisingSpend"), summary?.allocatedAdvertisingSpend],
-                    [ti("unallocatedAdvertisingSpend"), summary?.unallocatedAdvertisingSpend],
-                  ].map(([label, value]) => (
-                    <div key={label as string} className="flex items-baseline justify-between gap-4">
-                      <span className="text-sm text-muted-foreground">{label}</span>
-                      <span className="text-sm tabular-nums">
-                        {metricText(value as ReportMetric | undefined, locale)}
-                      </span>
-                    </div>
-                  ))}
-                  <div className="flex items-baseline justify-between gap-4 border-t pt-3">
-                    <span className="text-sm font-semibold">{t("netProfitAfterAds")}</span>
-                    <span className={`text-base font-semibold tabular-nums ${netProfit !== undefined && netProfit < 0 ? "text-destructive" : "text-success"}`}>
-                      {metricText(summary?.netProfitAfterAdvertising, locale)}
-                    </span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <FinancialBreakdown summary={summary} isLoading={false} />
           </motion.div>
 
           <motion.div variants={itemVariants}>
@@ -403,7 +281,7 @@ export default function ReportsPage() {
                         tickFormatter={(value: number) => `$${formatNumber(value, locale, { maximumFractionDigits: 0 })}`}
                       />
                       <ChartTooltip content={<ChartTooltipContent />} />
-                      <Legend />
+                    <Legend formatter={(key) => key === "sales" ? t("chartSales") : t("chartProfit")} />
                       <Bar dataKey="sales" fill="var(--color-sales)" radius={[3, 3, 0, 0]} />
                       <Bar dataKey="profit" fill="var(--color-profit)" radius={[3, 3, 0, 0]} />
                     </BarChart>
@@ -444,7 +322,7 @@ export default function ReportsPage() {
                   <CardDescription>{t("orderStatusDescription")}</CardDescription>
                 </CardHeader>
                 <CardContent className="pt-6">
-                  {totalOrders === 0 ? (
+                  {totalOrders === undefined || statusData.some((item) => item.value === undefined) ? "—" : totalOrders === 0 ? (
                     <EmptyState
                       icon={ShoppingBag}
                       title={t("noOrders")}
@@ -462,14 +340,14 @@ export default function ReportsPage() {
                       </ChartContainer>
                       <div className="w-full space-y-4">
                         {statusData.map((item) => {
-                          const percentage = totalOrders > 0 ? (item.value / totalOrders) * 100 : 0;
+                        const percentage = item.value === undefined ? undefined : (item.value / totalOrders) * 100;
                           return (
                             <div key={item.key} className="flex items-center gap-3 text-sm">
                               <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                               <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                              <span className="font-semibold tabular-nums">{formatNumber(item.value, locale)}</span>
+                              <span className="font-semibold tabular-nums">{count(item.value)}</span>
                               <span className="w-10 shrink-0 text-end text-xs text-muted-foreground tabular-nums">
-                                {formatNumber(percentage, locale, { maximumFractionDigits: 0 })}%
+                              {percentage === undefined ? "—" : formatNumber(percentage, locale, { maximumFractionDigits: 1 }) + "%"}
                               </span>
                             </div>
                           );
@@ -525,16 +403,16 @@ export default function ReportsPage() {
                 <CardDescription>{t("businessSnapshotDescription")}</CardDescription>
               </CardHeader>
               <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-3">
-                <MetricTile label={tStatus("pending")} value={formatNumber(summary?.pendingOrders ?? 0, locale)} tone="warning" />
-                <MetricTile label={tStatus("delivered")} value={formatNumber(summary?.deliveredOrders ?? 0, locale)} tone="success" />
-                <MetricTile label={tStatus("cancelled")} value={formatNumber(summary?.cancelledOrders ?? 0, locale)} tone="destructive" />
+                <MetricTile label={tStatus("pending")} value={count(report?.pending)} tone="warning" />
+                <MetricTile label={tStatus("delivered")} value={count(report?.delivered)} tone="success" />
+                <MetricTile label={tStatus("cancelled")} value={count(report?.cancelled)} tone="destructive" />
                 <MetricTile
                   label={t("deliveryRate")}
                   value={deliveryQuery.isError || deliveryRate === undefined ? "—" : `${formatNumber(deliveryRate, locale, { maximumFractionDigits: 1 })}%`}
                   hint={deliveryQuery.isPending ? ti("loading") : undefined}
                 />
-                <MetricTile label={t("deliveryCollected")} value={metricText(summary?.deliveryCharged, locale)} />
-                <MetricTile label={t("deliveryCost")} value={metricText(summary?.actualDeliveryCost, locale)} />
+                <MetricTile label={ti("deliveryCharged")} value={metricText(summary?.deliveryCharged, locale)} />
+                <MetricTile label={ti("actualDeliveryCost")} value={metricText(summary?.actualDeliveryCost, locale)} />
               </CardContent>
             </Card>
           </motion.div>

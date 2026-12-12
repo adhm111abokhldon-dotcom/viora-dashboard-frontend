@@ -16,7 +16,8 @@ import StatCard from "@/components/StatCard";
 import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { useReportRange } from "@/hooks/use-report-range";
+import { ReportRangeControls } from "@/components/ReportRangeControls";
 import { Pagination } from "@/components/ui/Pagination";
 import {
   Table,
@@ -30,23 +31,11 @@ import { Link } from "@/i18n/navigation";
 import {
   getAd,
   getAdvertisingPerformance,
-  type DateRange,
   type JsonValue,
   type OrderStatus,
-  type ReportRange,
 } from "@/lib/api";
-import { formatCurrency, formatDate, formatNumber, formatPercent, type AppLocale } from "@/lib/format";
+import { formatCurrency, formatDate, formatNumber, type AppLocale } from "@/lib/format";
 
-const RANGE_OPTIONS: ReportRange[] = [
-  "today",
-  "yesterday",
-  "last-7-days",
-  "last-30-days",
-  "this-month",
-  "last-month",
-  "max",
-  "custom",
-];
 const LINKED_ORDER_PAGE_SIZE = 10;
 
 type JsonRecord = Record<string, JsonValue>;
@@ -164,56 +153,16 @@ function paginationInfo(
   return { currentPage, totalPages, hasPreviousPage, hasNextPage };
 }
 
-function ProductPerformanceSection({
-  value,
-  locale,
-  title,
-  emptyMessage,
-  invalidMessage,
-}: {
-  value: JsonValue | undefined;
-  locale: AppLocale;
-  title: string;
-  emptyMessage: string;
-  invalidMessage: string;
-}) {
-  return (
-    <Card className="shadow-none">
-      <CardHeader className="border-b">
-        <CardTitle className="text-base font-semibold">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="pt-4">
-        <ReportDataTable
-          value={value}
-          emptyMessage={emptyMessage}
-          invalidMessage={invalidMessage}
-          locale={locale}
-        />
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function AdPerformanceDetails() {
   const { id: idParam } = useParams<{ id: string }>();
   const id = Number(idParam);
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
   const locale = useLocale() as AppLocale;
-  const [range, setRange] = useState<ReportRange>("last-7-days");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
-
-  const customRangeInvalid = range === "custom" && Boolean(from && to && from > to);
-  const enabled =
-    range !== "custom" || Boolean(from && to && from <= to);
-  const dateRange: DateRange = {
-    range,
-    page,
-    limit: LINKED_ORDER_PAGE_SIZE,
-    ...(range === "custom" && from && to ? { from, to } : {}),
-  };
+  const range = useReportRange("last-7-days", () => setPage(1));
+  const enabled = Boolean(range.apiRange);
+  const dateRange = { ...range.apiRange, page, limit: LINKED_ORDER_PAGE_SIZE };
 
   const adQuery = useQuery({
     queryKey: ["ad", id],
@@ -231,27 +180,14 @@ export default function AdPerformanceDetails() {
   if (!Number.isInteger(id) || id < 1) {
     return <ErrorState description={ti("invalidAdId")} />;
   }
-  if (adQuery.isPending) {
-    return <div className="h-72 animate-pulse rounded-xl bg-muted" />;
-  }
-  if (adQuery.isError) {
-    return (
-      <ErrorState
-        description={te("fetchAdvertising")}
-        onRetry={() => void adQuery.refetch()}
-      />
-    );
-  }
-
   const result = performanceQuery.data;
   const root = asRecord(result);
   const summary = asRecord(root?.summary);
   const linkedOrdersValue = root?.linkedOrders;
   const linkedOrders = asRows(linkedOrdersValue);
   const pagination = paginationInfo(root, linkedOrdersValue, page);
-  const productPerformance = asRecord(root?.productPerformance);
-  const trend = getTrendPoints(root?.dailyPerformance);
-  const spendCoverage = metricNumber(adQuery.data.advertisingSpendCoverage);
+  const trend = getTrendPoints(root?.dailyData);
+  const spendCoverage = adQuery.data?.advertisingSpendCoverage;
   const periodNetProfit = metricNumber(
     getSummaryValue(root, summary, "netProfitAfterAdvertising"),
   );
@@ -273,11 +209,11 @@ export default function AdPerformanceDetails() {
     },
     {
       key: "netProfitAfterAdvertising",
-      label: ti("netProfitAfterAdvertising"),
+      label: ti("adProfit"),
       icon: periodNetProfit !== undefined && periodNetProfit < 0 ? TrendingDown : TrendingUp,
       tone:
         periodNetProfit === undefined
-          ? "default"
+          ? "primary"
           : periodNetProfit < 0
             ? "destructive"
             : "success",
@@ -286,7 +222,8 @@ export default function AdPerformanceDetails() {
   ] as const;
   const orderMetrics = [
     ["linkedOrders", ti("linkedOrders")],
-    ["deliveredOrders", ti("deliveredOrders")],
+    ["cohortDeliveredOrders", ti("cohortDelivered")],
+    ["deliveredOrders", ti("deliveredInRange")],
     ["cancelledOrders", ti("cancelledOrders")],
     ["pendingOrders", ti("pendingOrders")],
   ] as const;
@@ -298,17 +235,9 @@ export default function AdPerformanceDetails() {
     ["allocatedAdvertisingSpend", ti("allocatedAdvertisingSpend")],
     ["unallocatedAdvertisingSpend", ti("unallocatedAdvertisingSpend")],
   ] as const;
-  const productSections = productPerformance
-    ? ([
-        ["byUnits", ti("byUnits")],
-        ["byRevenue", ti("byRevenue")],
-        ["byProfit", ti("byProfit")],
-      ] as const).filter(([key]) => Array.isArray(productPerformance[key]))
-    : [];
-  const directProductRows = asRows(root?.productPerformance);
   const orderNumber = (row: JsonValue) => {
     const source = linkedOrderSource(row);
-    const value = source.orderNumber ?? source.orderId ?? source.id;
+    const value = source.orderNumber ?? source.orderId;
     return typeof value === "number" || typeof value === "string"
       ? String(value)
       : "—";
@@ -317,7 +246,7 @@ export default function AdPerformanceDetails() {
   return (
     <div className="mx-auto w-full max-w-400 space-y-7">
       <PageHeader
-        title={adQuery.data.adName || adQuery.data.externalAdId || ti("adRecord")}
+        title={adQuery.data?.adName || adQuery.data?.externalAdId || ti("adRecord")}
         description={ti("adDetailsTitle", { id })}
         actions={
           <Button variant="outline" render={<Link href="/advertising" />}>
@@ -326,6 +255,13 @@ export default function AdPerformanceDetails() {
         }
       />
 
+      <ReportRangeControls range={range} showComparison={false} />
+      {adQuery.isPending ? (
+        <div className="h-32 animate-pulse rounded-xl bg-muted" />
+      ) : adQuery.isError ? (
+        <ErrorState description={te("fetchAdvertising")} onRetry={() => void adQuery.refetch()} />
+      ) : (
+        <>
       <Card className="border-primary/20 bg-primary/5 shadow-none">
         <CardContent className="p-4 text-sm">
           {ti("spendSourceNote")}
@@ -350,77 +286,21 @@ export default function AdPerformanceDetails() {
           />
           <StatCard
             label={ti("spendCoverage")}
-            value={spendCoverage === undefined ? "—" : formatPercent(spendCoverage, locale)}
+            value={spendCoverage ? ti("windsorCoverage") : "—"}
             icon={TrendingUp}
           />
         </CardContent>
       </Card>
-
+        </>
+      )}
       <Card className="shadow-none">
         <CardHeader className="flex flex-col gap-4 border-b sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1">
             <CardTitle className="text-base font-semibold">{ti("performanceTitle")}</CardTitle>
             <CardDescription>{ti("dateBasisNote")}</CardDescription>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="space-y-1.5 text-sm font-medium">
-              <span>{ti("dateRange")}</span>
-              <select
-                className="h-9 w-full min-w-40 rounded-md border border-input bg-background px-3"
-                value={range}
-                onChange={(event) => {
-                  const nextRange = event.target.value as ReportRange;
-                  setRange(nextRange);
-                  setPage(1);
-                  if (nextRange !== "custom") {
-                    setFrom("");
-                    setTo("");
-                  }
-                }}
-              >
-                {RANGE_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {ti(`ranges.${option}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {range === "custom" && (
-              <>
-                <label className="space-y-1.5 text-sm font-medium">
-                  <span>{ti("from")}</span>
-                  <Input
-                    type="date"
-                    value={from}
-                    max={to || undefined}
-                    onChange={(event) => {
-                      setFrom(event.target.value);
-                      setPage(1);
-                    }}
-                  />
-                </label>
-                <label className="space-y-1.5 text-sm font-medium">
-                  <span>{ti("to")}</span>
-                  <Input
-                    type="date"
-                    value={to}
-                    min={from || undefined}
-                    onChange={(event) => {
-                      setTo(event.target.value);
-                      setPage(1);
-                    }}
-                  />
-                </label>
-              </>
-            )}
-          </div>
         </CardHeader>
         <CardContent className="space-y-7 pt-5">
-          {customRangeInvalid && (
-            <p role="alert" className="text-sm text-destructive">
-              {ti("invalidDateRange")}
-            </p>
-          )}
           {!enabled ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               {ti("chooseCustomDates")}
@@ -500,7 +380,7 @@ export default function AdPerformanceDetails() {
                   labels={{
                     spend: ti("windsorSpend"),
                     revenue: ti("productRevenue"),
-                    netProfit: ti("netProfitAfterAdvertising"),
+                    netProfit: ti("adProfit"),
                   }}
                   emptyMessage={ti("noDailyPerformance")}
                 />
@@ -508,32 +388,12 @@ export default function AdPerformanceDetails() {
 
               <section className="space-y-3">
                 <h2 className="text-sm font-semibold">{ti("productPerformance")}</h2>
-                {productSections.length > 0 ? (
-                  <div className="grid gap-4 xl:grid-cols-2">
-                    {productSections.map(([key, title]) => (
-                      <ProductPerformanceSection
-                        key={key}
-                        value={productPerformance?.[key]}
-                        locale={locale}
-                        title={title}
-                        emptyMessage={ti("notAvailable")}
-                        invalidMessage={te("fetchInsights")}
-                      />
-                    ))}
-                  </div>
-                ) : directProductRows ? (
-                  <ProductPerformanceSection
-                    value={root?.productPerformance}
-                    locale={locale}
-                    title={ti("productPerformance")}
-                    emptyMessage={ti("notAvailable")}
-                    invalidMessage={te("fetchInsights")}
-                  />
-                ) : (
-                  <p className="py-5 text-sm text-muted-foreground">
-                    {ti("notAvailable")}
-                  </p>
-                )}
+                <ReportDataTable
+                  value={root?.products}
+                  locale={locale}
+                  emptyMessage={ti("notAvailable")}
+                  invalidMessage={te("fetchInsights")}
+                />
               </section>
 
               <section className="space-y-3">
@@ -552,11 +412,9 @@ export default function AdPerformanceDetails() {
                         <TableBody>
                           {linkedOrders.map((row, index) => {
                             const source = linkedOrderSource(row);
-                            const orderId =
-                              positiveInteger(source.id) ??
-                              positiveInteger(source.orderDbId) ??
-                              positiveInteger(source.orderId);
-                            const createdAt = source.createdAt ?? source.date;
+                            // Nest exposes the order entity id as id. orderId is the business reference.
+                            const orderId = positiveInteger(source.orderDbId) ?? positiveInteger(source.id);
+                            const createdAt = source.creationDate;
                             const status = isOrderStatus(source.status)
                               ? source.status
                               : undefined;
@@ -589,7 +447,7 @@ export default function AdPerformanceDetails() {
                         </TableBody>
                       </Table>
                     </div>
-                    {pagination && (
+                    {pagination && pagination.totalPages > 1 && (
                       <Pagination
                         currentPage={pagination.currentPage}
                         totalPages={pagination.totalPages}

@@ -8,11 +8,11 @@ import type { OrderStatus } from "@/lib/api";
  * active theme automatically instead of being hardcoded per component.
  */
 
-export const orderStatusBadge: Record<OrderStatus, string> = {
-  pending: "border-warning/30 bg-warning/10 text-warning",
-  delivered: "border-success/30 bg-success/10 text-success",
-  cancelled: "border-destructive/30 bg-destructive/10 text-destructive",
-};
+export const orderStatusBadge = {
+  pending: "warning",
+  delivered: "success",
+  cancelled: "secondary",
+} as const satisfies Record<OrderStatus, string>;
 
 export const orderStatusText: Record<OrderStatus, string> = {
   pending: "text-warning",

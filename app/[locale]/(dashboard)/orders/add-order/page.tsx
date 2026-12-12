@@ -5,10 +5,10 @@ import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@/i18n/navigation";
 
-import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { AdChoice, FormInput, ProductChoice } from "@/components/SearchChoice";
+import { FieldError } from "@/components/ui/field";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import {
@@ -17,6 +17,7 @@ import {
   getProducts,
   type CreateOrderInput,
 } from "@/lib/api";
+import { invalidateOrder } from "@/lib/invalidate";
 import { useAppToast } from "@/lib/toast";
 
 type OrderLine = {
@@ -60,13 +61,7 @@ export default function NewOrderPage() {
     mutationFn: createOrder,
     onSuccess: async () => {
       toast.success("orderCreated");
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["orders"] }),
-        queryClient.invalidateQueries({ queryKey: ["reports"] }),
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
-        queryClient.invalidateQueries({ queryKey: ["products"] }),
-        queryClient.invalidateQueries({ queryKey: ["advertisingPerformance"] }),
-      ]);
+      await invalidateOrder(queryClient, "create");
       router.push("/orders");
     },
     onError: (error) => toast.error(error, "createOrder"),
@@ -127,12 +122,6 @@ export default function NewOrderPage() {
     <div className="space-y-6">
       <PageHeader
         title={t("addTitle")}
-        description={t("addDescription")}
-        actions={
-          <Button variant="outline" render={<Link href="/orders" />}>
-            {t("backToOrders")}
-          </Button>
-        }
       />
 
       <form className="space-y-6" onSubmit={handleSubmit}>
@@ -141,62 +130,38 @@ export default function NewOrderPage() {
             <CardTitle>{t("customerInformation")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            <label className="space-y-2 text-sm font-medium">
-              <span>{t("customerName")}</span>
-              <Input
+            <FormInput label={t("customerName")}
                 value={customerName}
                 onChange={(event) => setCustomerName(event.target.value)}
                 maxLength={150}
                 required
               />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>{t("orderId")}</span>
-              <Input
+            <FormInput label={t("orderId")}
                 value={orderId}
                 onChange={(event) => setOrderId(event.target.value)}
                 maxLength={10}
                 required
               />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>{t("phone")}</span>
-              <Input
+            <FormInput label={t("phone")}
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
                 maxLength={30}
                 required
               />
-            </label>
-            <label className="space-y-2 text-sm font-medium sm:col-span-2">
-              <span>{t("address")}</span>
-              <Input
+            <FormInput label={t("address")} fieldClass="sm:col-span-2"
                 value={address}
                 onChange={(event) => setAddress(event.target.value)}
                 required
               />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>{t("adId")}</span>
-              <select
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={adId}
-                onChange={(event) => setAdId(event.target.value)}
-                disabled={adsQuery.isPending || adsQuery.isError}
-              >
-                <option value="">{ti("noLinkedAd")}</option>
-                {adsQuery.data?.map((ad) => (
-                  <option key={ad.id} value={ad.id}>
-                    {ad.adName || ad.externalAdId || ti("adDetailsTitle", { id: ad.id })}
-                  </option>
-                ))}
-              </select>
-              {adsQuery.isError && (
-                <span className="block text-xs font-normal text-destructive">
-                  {ti("adsLoadError")}
-                </span>
-              )}
-            </label>
+            <AdChoice
+              label={ti("adRecord")}
+              value={adId}
+              onChange={setAdId}
+              ads={adsQuery.data}
+              emptyLabel={ti("noLinkedAd")}
+              disabled={adsQuery.isPending || adsQuery.isError}
+            />
+            {adsQuery.isError && <FieldError>{ti("adsLoadError")}</FieldError>}
           </CardContent>
         </Card>
 
@@ -210,27 +175,14 @@ export default function NewOrderPage() {
                 key={line.key}
                 className="grid gap-3 rounded-md border p-4 sm:grid-cols-4"
               >
-                <label className="space-y-2 text-sm font-medium sm:col-span-2">
-                  <span>{t("productNumber", { number: index + 1 })}</span>
-                  <select
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                    value={line.productId}
-                    onChange={(event) =>
-                      handleProductChange(line.key, event.target.value)
-                    }
-                    required
-                  >
-                    <option value="">{t("selectProduct")}</option>
-                    {availableProducts.map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.name} · {t("availableStock", { count: product.stockQuantity ?? 0 })}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="space-y-2 text-sm font-medium">
-                  <span>{t("quantity")}</span>
-                  <Input
+                <ProductChoice
+                  className="min-w-0 sm:col-span-2"
+                  label={t("productNumber", { number: index + 1 })}
+                  value={line.productId}
+                  products={availableProducts}
+                  onChange={(value) => handleProductChange(line.key, value)}
+                />
+                <FormInput label={t("quantity")}
                     type="number"
                     min="1"
                     step="1"
@@ -240,10 +192,7 @@ export default function NewOrderPage() {
                     }
                     required
                   />
-                </label>
-                <label className="space-y-2 text-sm font-medium">
-                  <span>{t("sellingPriceUnit")}</span>
-                  <Input
+                <FormInput label={t("sellingPriceUnit")}
                     type="number"
                     min="0"
                     step="0.01"
@@ -255,7 +204,6 @@ export default function NewOrderPage() {
                     }
                     required
                   />
-                </label>
                 {lines.length > 1 && (
                   <Button
                     type="button"
@@ -295,26 +243,20 @@ export default function NewOrderPage() {
             <CardTitle>{t("delivery")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            <label className="space-y-2 text-sm font-medium">
-              <span>{t("deliveryCharged")}</span>
-              <Input
+            <FormInput label={t("deliveryCharged")}
                 type="number"
                 min="0"
                 step="0.01"
                 value={deliveryCharged}
                 onChange={(event) => setDeliveryCharged(event.target.value)}
               />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>{t("deliveryCost")}</span>
-              <Input
+            <FormInput label={t("deliveryCost")}
                 type="number"
                 min="0"
                 step="0.01"
                 value={deliveryCost}
                 onChange={(event) => setDeliveryCost(event.target.value)}
               />
-            </label>
           </CardContent>
         </Card>
 
@@ -327,7 +269,7 @@ export default function NewOrderPage() {
           >
             {t("cancel")}
           </Button>
-          <Button type="submit" disabled={mutation.isPending}>
+          <Button type="submit" disabled={mutation.isPending || lines.some((line) => !line.productId)}>
             {mutation.isPending ? t("creating") : t("createOrder")}
           </Button>
         </div>

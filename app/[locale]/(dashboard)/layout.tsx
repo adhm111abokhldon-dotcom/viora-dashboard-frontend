@@ -19,7 +19,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import AuthGuard from "@/components/AuthGuard";
 import { Link, usePathname } from "@/i18n/navigation";
 
-function getBreadcrumbs(pathname: string, t: (key: string) => string) {
+function getBreadcrumbs(pathname: string, t: ReturnType<typeof useTranslations<"breadcrumbs">>) {
   if (pathname === "/dashboard") {
     return [
       {

@@ -5,6 +5,14 @@ import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 type ReportRow = Record<string, JsonValue>;
 
 const arabicLabels: Record<string, string> = {
+  orderCount: "عدد الطلبات",
+  allocatedDeliveryCost: "تكلفة التوصيل المخصّصة",
+  allocatedDeliveryCharged: "رسوم التوصيل المخصّصة",
+  allocatedAdvertisingSpend: "الإنفاق الإعلاني المخصّص",
+  productProfit: "ربح المنتجات",
+  customerTotal: "إجمالي المبلغ على العميل",
+  profitBeforeAdvertising: "الربح قبل الإعلانات",
+  cost: "التكلفة",
   adId: "معرّف الإعلان",
   advertisingSpend: "الإنفاق الإعلاني",
   cancelledOrders: "الطلبات الملغاة",
@@ -52,14 +60,18 @@ function formatValue(
     return "—";
   }
   if (typeof value === "number") {
-    return /revenue|cost|profit|spend|sales|amount/i.test(key)
+    return /revenue|cost|profit|spend|sales|amount|charged|customerTotal/i.test(key)
       ? formatCurrency(value, locale)
       : formatNumber(value, locale);
   }
   if (typeof value === "string") {
+    if (!value.trim()) return "—";
+    if (key === "dateBasis" && value === "deliveredAt") {
+      return locale === "ar" ? "تاريخ التسليم" : "Delivery date";
+    }
     const numeric = Number(value);
-    if (value.trim() !== "" && Number.isFinite(numeric)) {
-      return /revenue|cost|profit|spend|sales|amount/i.test(key)
+    if (Number.isFinite(numeric)) {
+      return /revenue|cost|profit|spend|sales|amount|charged|customerTotal/i.test(key)
         ? formatCurrency(numeric, locale)
         : formatNumber(numeric, locale);
     }

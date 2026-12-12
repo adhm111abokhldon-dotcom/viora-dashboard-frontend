@@ -56,6 +56,10 @@
   --color-accent-foreground: var(--accent-foreground);
 
   /* Semantic */
+  --color-primary-hover: var(--primary-hover);
+  --color-success-muted: var(--success-muted);
+  --color-warning-muted: var(--warning-muted);
+  --color-destructive-muted: var(--destructive-muted);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
 
@@ -125,13 +129,13 @@ html[lang="ar"] {
    ========================================================= */
 
 :root {
-  --background: #f8fafc;
+  --background: #f6f7f8;
   --foreground: #0f172a;
 
   --card: #ffffff;
   --card-foreground: #0f172a;
 
-  --surface: #ffffff;
+  --surface: var(--card);
   --surface-raised: #ffffff;
   --surface-subtle: #f1f5f9;
 
@@ -139,32 +143,36 @@ html[lang="ar"] {
   --text-muted: #475569;
   --text-subtle: #64748b;
 
-  --popover: #ffffff;
+  --popover: var(--card);
   --popover-foreground: #0f172a;
 
   --primary: #2563eb;
   --primary-foreground: #ffffff;
 
-  --secondary: #e2e8f0;
+  --secondary: var(--muted);
   --secondary-foreground: #1e293b;
 
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
+  --muted: #f3f4f5;
+  --muted-foreground: #555e69;
 
-  --accent: #e0e7ff;
-  --accent-foreground: #3730a3;
+  --accent: #eceef0;
+  --accent-foreground: var(--foreground);
 
-  --success: #16a34a;
+  --success: #176638;
   --success-foreground: #ffffff;
 
-  --warning: #d97706;
+  --warning: #854b0b;
   --warning-foreground: #ffffff;
 
-  --destructive: #dc2626;
+  --destructive: #b42330;
   --destructive-foreground: #ffffff;
 
-  --border: #dbe2ea;
-  --input: #cbd5e1;
+  --success-muted: #e5f5eb;
+  --warning-muted: #fff1d3;
+  --destructive-muted: #fdebed;
+  --primary-hover: #1d4ed8;
+  --border: #dfe1e5;
+  --input: #c5c9cf;
   --ring: #2563eb;
 
   --chart-1: #2563eb;
@@ -177,9 +185,9 @@ html[lang="ar"] {
   --sidebar-foreground: #0f172a;
   --sidebar-primary: #2563eb;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f5f9;
+  --sidebar-accent: var(--muted);
   --sidebar-accent-foreground: #1e293b;
-  --sidebar-border: #dbe2ea;
+  --sidebar-border: var(--border);
   --sidebar-ring: #2563eb;
 
   --radius: 0.625rem;
@@ -191,13 +199,13 @@ html[lang="ar"] {
    ========================================================= */
 
 .dark {
-  --background: #0f1115;
+  --background: #101113;
   --foreground: #f8fafc;
 
-  --card: #181b21;
+  --card: #1b1d20;
   --card-foreground: #f8fafc;
 
-  --surface: #181b21;
+  --surface: var(--card);
   --surface-raised: #20242b;
   --surface-subtle: #14171c;
 
@@ -205,32 +213,36 @@ html[lang="ar"] {
   --text-muted: #a7b0bd;
   --text-subtle: #7f8997;
 
-  --popover: #1c2027;
+  --popover: var(--card);
   --popover-foreground: #f8fafc;
 
   --primary: #60a5fa;
   --primary-foreground: #0f172a;
 
-  --secondary: #272c34;
+  --secondary: var(--muted);
   --secondary-foreground: #f1f5f9;
 
-  --muted: #20242b;
-  --muted-foreground: #a7b0bd;
+  --muted: #26292e;
+  --muted-foreground: #bbc0c8;
 
-  --accent: #263653;
-  --accent-foreground: #bfdbfe;
+  --accent: #303338;
+  --accent-foreground: var(--foreground);
 
-  --success: #22c55e;
+  --success: #70dc99;
   --success-foreground: #052e16;
 
-  --warning: #f59e0b;
+  --warning: #ffca6b;
   --warning-foreground: #451a03;
 
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
+  --destructive: #ff868b;
+  --destructive-foreground: #31090d;
 
-  --border: #303640;
-  --input: #39414c;
+  --success-muted: #183729;
+  --warning-muted: #42331c;
+  --destructive-muted: #452529;
+  --primary-hover: #88bcff;
+  --border: #40444a;
+  --input: #575d65;
   --ring: #60a5fa;
 
   --chart-1: #60a5fa;
@@ -243,9 +255,9 @@ html[lang="ar"] {
   --sidebar-foreground: #f8fafc;
   --sidebar-primary: #60a5fa;
   --sidebar-primary-foreground: #0f172a;
-  --sidebar-accent: #1c2027;
+  --sidebar-accent: var(--muted);
   --sidebar-accent-foreground: #e2e8f0;
-  --sidebar-border: #252a32;
+  --sidebar-border: var(--border);
   --sidebar-ring: #60a5fa;
 
   --radius: 0.625rem;
@@ -773,9 +785,21 @@ html[lang="ar"] {
    BASE
    ========================================================= */
 
+/* Keep alternate palettes paired with their own foreground colors. */
+:is(.viora, .nord, .dracula, .tokyo-night, .catppuccin, .one-dark) {
+  --primary-hover: color-mix(in srgb, var(--primary) 90%, var(--foreground));
+  --success-muted: color-mix(in srgb, var(--success) 12%, var(--card));
+  --warning-muted: color-mix(in srgb, var(--warning) 12%, var(--card));
+  --destructive-muted: color-mix(in srgb, var(--destructive) 12%, var(--card));
+}
+
 @layer base {
+  .lucide {
+    stroke-width: 1.75;
+  }
+
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
 
   body {

@@ -23,7 +23,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useOrderStatusMutation } from "@/hooks/use-order-status-mutation";
 import { Link } from "@/i18n/navigation";
 import type { getOrders } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -34,11 +33,6 @@ export function RecentOrders({ query }: { query: UseQueryResult<OrdersResult> })
   const t = useTranslations("dashboard");
   const te = useTranslations("errors");
   const locale = useLocale();
-  const mutation = useOrderStatusMutation();
-
-  // Only the row being updated shows as busy, not the whole table.
-  const updatingId = mutation.isPending ? mutation.variables?.id : undefined;
-
   return (
     <Card className="h-full shadow-none">
       <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
@@ -105,12 +99,7 @@ export function RecentOrders({ query }: { query: UseQueryResult<OrdersResult> })
                   </TableCell>
 
                   <TableCell>
-                    <OrderActions
-                      order={order}
-                      isUpdating={updatingId === order.id}
-                      onDeliver={(id) => mutation.mutate({ id, action: "deliver" })}
-                      onCancel={(id) => mutation.mutate({ id, action: "cancel" })}
-                    />
+                    <OrderActions order={order} />
                   </TableCell>
                 </TableRow>
               ))}

@@ -6,7 +6,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { FormInput } from "@/components/SearchChoice";
+import { ProductThumbnail, productImages } from "@/components/ProductThumbnail";
 import PageHeader from "@/components/PageHeader";
 import type { Product, ProductUpdateInput } from "@/lib/api";
 import { updateProduct } from "@/lib/api";
@@ -146,9 +147,7 @@ export default function EditProductForm({ product }: { product: Product }) {
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             {fields.map((field) => (
-              <label key={field.label} className="space-y-2 text-sm font-medium">
-                <span>{field.label}</span>
-                <Input
+              <FormInput key={field.label} label={field.label}
                   type={field.type ?? "text"}
                   min={field.type === "number" ? "0" : undefined}
                   step={field.label === t("defaultSalePrice") ? "0.01" : undefined}
@@ -157,7 +156,6 @@ export default function EditProductForm({ product }: { product: Product }) {
                   required={field.label === t("name") || field.label === t("defaultSalePrice")}
                   disabled={mutation.isPending}
                 />
-              </label>
             ))}
             <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
               <input
@@ -176,28 +174,14 @@ export default function EditProductForm({ product }: { product: Product }) {
             <CardTitle>{t("images")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {product.images.length > 0 && (
-              <div className="space-y-2">
-                {product.images.map((image, index) => (
-                  <div key={typeof image === "string" ? image : (image.id ?? index)} className="rounded-md border p-3 text-sm">
-                    {typeof image === "string" ? (
-                      <a href={image} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                        {t("existingImage")} #{index + 1}
-                      </a>
-                    ) : (
-                      t("imageRecord", {
-                        id: image.id ?? index + 1,
-                        type: image.type ?? "detail",
-                        order: image.sortOrder ?? index,
-                      })
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            <label className="space-y-2 text-sm font-medium">
-              <span>{t("addImages")}</span>
-              <Input
+            <div className="flex flex-wrap gap-3">
+              {productImages(product.images).map((url, index) => (
+                <a key={index} href={url} target="_blank" rel="noreferrer" aria-label={t("existingImage") + " " + (index + 1)}>
+                  <ProductThumbnail urls={[url]} className="size-20" />
+                </a>
+              ))}
+            </div>
+            <FormInput label={t("addImages")}
                 type="file"
                 multiple
                 accept="image/jpeg,image/png,image/webp"
@@ -207,7 +191,6 @@ export default function EditProductForm({ product }: { product: Product }) {
               <span className="block text-xs font-normal text-muted-foreground">
                 {t("imageHint")}
               </span>
-            </label>
           </CardContent>
         </Card>
 

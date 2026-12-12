@@ -3,7 +3,6 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import type { OrderStatus } from "@/lib/api";
 import { orderStatusBadge } from "@/lib/status";
-import { cn } from "@/lib/utils";
 
 export default function StatusBadge({
   status,
@@ -22,8 +21,8 @@ export default function StatusBadge({
 
   return (
     <Badge
-      variant="outline"
-      className={cn("font-medium", orderStatusBadge[status], className)}
+      variant={orderStatusBadge[status]}
+      className={className}
     >
       {label}
     </Badge>

@@ -50,7 +50,7 @@ export function SalesChart({
     () =>
       (data ?? []).map((point) => ({
         date: point.date,
-        sales: toMetric(point.sales) ?? 0,
+        sales: toMetric(point.sales) ?? null,
       })),
     [data],
   );
@@ -119,6 +119,7 @@ export function SalesChart({
                 tickFormatter={(value: number) =>
                   formatCurrency(value, locale, {
                     notation: "compact",
+                    minimumFractionDigits: 0,
                     maximumFractionDigits: 1,
                   })
                 }
