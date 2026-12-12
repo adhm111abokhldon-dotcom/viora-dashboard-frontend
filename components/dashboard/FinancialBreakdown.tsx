@@ -10,7 +10,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { getSummaryReport } from "@/lib/api";
-import { formatCurrency } from "@/lib/format";
+import { profitClass } from "@/components/StatCard";
+import { formatCurrency, formatProfit } from "@/lib/format";
 import { toMetric } from "@/lib/metrics";
 import { cn } from "@/lib/utils";
 
@@ -49,13 +50,13 @@ function Row({ label, value, kind = "add", signed = false, isLoading, locale }: 
       <dd
         className={cn(
           "tabular-nums",
-          signed && value !== undefined && (value < 0 ? "text-destructive" : "text-success"),
+          signed && profitClass(value),
         )}
       >
         {isLoading ? (
           <span className="inline-block h-4 w-20 animate-pulse rounded bg-muted align-middle" />
         ) : (
-          display
+          <bdi dir="ltr">{signed ? formatProfit(value, locale) : display}</bdi>
         )}
       </dd>
     </div>
@@ -78,25 +79,25 @@ export function FinancialBreakdown({ summary, isLoading, dimmed = false }: Finan
   const row = { isLoading, locale };
 
   return (
-    <Card className={cn("shadow-none transition-opacity", dimmed && "opacity-60")}>
+    <Card className={cn("transition-colors", dimmed && "bg-muted")}>
       <CardHeader className="border-b">
-        <CardTitle className="text-base font-semibold">
+        <CardTitle className="text-lg font-semibold">
           {ti("financialPerformance")}
         </CardTitle>
         <CardDescription>{t("financialDescription")}</CardDescription>
       </CardHeader>
 
-      <CardContent className="grid gap-x-10 gap-y-6 pt-5 md:grid-cols-2">
-        <dl className="space-y-3">
+      <CardContent className="grid gap-x-10 gap-y-4 md:grid-cols-2">
+        <dl className="space-y-2">
           <Row {...row} label={ti("productRevenue")} value={metric("productRevenue")} />
           <Row {...row} label={t("deliveryCharged")} value={metric("deliveryCharged")} />
           <Row {...row} kind="subtract" label={ti("productCost")} value={metric("productCost")} />
           <Row {...row} kind="subtract" label={ti("actualDeliveryCost")} value={metric("actualDeliveryCost")} />
-          <Row {...row} kind="total" label={ti("profitBeforeAdvertising")} value={metric("profitBeforeAdvertising")} />
+          <Row {...row} kind="total" signed label={ti("profitBeforeAdvertising")} value={metric("profitBeforeAdvertising")} />
         </dl>
 
-        <dl className="space-y-3">
-          <Row {...row} label={ti("profitBeforeAdvertising")} value={metric("profitBeforeAdvertising")} />
+        <dl className="space-y-2">
+          <Row {...row} signed label={ti("profitBeforeAdvertising")} value={metric("profitBeforeAdvertising")} />
           <Row {...row} kind="subtract" label={ti("advertisingSpend")} value={metric("advertisingSpend")} />
           <Row {...row} kind="detail" label={ti("allocatedAdvertisingSpend")} value={metric("allocatedAdvertisingSpend")} />
           <Row {...row} kind="detail" label={ti("unallocatedAdvertisingSpend")} value={metric("unallocatedAdvertisingSpend")} />

@@ -176,6 +176,8 @@
     "netProfit": "Store net profit after ads",
     "productCost": "Product cost",
     "adSpend": "Ad spend",
+    "increase": "Increase",
+    "decrease": "Decrease",
     "comparedPrevious": "vs previous period",
     "comparedCustom": "vs custom period",
     "comparisonLoading": "Loading comparison…",

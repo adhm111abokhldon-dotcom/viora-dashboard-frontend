@@ -37,7 +37,7 @@ export function RecentOrders({ query }: { query: UseQueryResult<OrdersResult> })
     <Card className="h-full shadow-none">
       <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle className="text-base font-semibold">{t("recentOrders")}</CardTitle>
+          <CardTitle className="text-lg font-semibold">{t("recentOrders")}</CardTitle>
           <CardDescription className="mt-1">{t("recentOrdersDescription")}</CardDescription>
         </div>
         <Button variant="outline" size="sm" render={<Link href="/orders" />}>
@@ -47,7 +47,7 @@ export function RecentOrders({ query }: { query: UseQueryResult<OrdersResult> })
 
       <CardContent className="p-0">
         {query.isPending ? (
-          <div className="space-y-3 p-5">
+          <div className="space-y-2 p-5">
             {Array.from({ length: 4 }, (_, index) => (
               <div key={index} className="h-10 animate-pulse rounded-md bg-muted" />
             ))}

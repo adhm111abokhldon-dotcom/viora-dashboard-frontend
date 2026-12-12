@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Line, LineChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import ErrorState from "@/components/ErrorState";
 import {
@@ -71,21 +71,22 @@ export function SalesChart({
   );
 
   const chartConfig = {
-    sales: { label: t("chartSales"), color: "var(--primary)" },
+    sales: { label: t("chartSales"), color: "var(--series-revenue)" },
   } satisfies ChartConfig;
 
   return (
     <Card
-      className={cn("shadow-none transition-opacity", dimmed && "opacity-60")}
+      className={cn("transition-colors", dimmed && "bg-muted")}
     >
       <CardHeader className="border-b">
-        <CardTitle className="text-base font-semibold">
+        <CardTitle className="flex items-center gap-2 text-lg font-semibold">
+          <span className="h-1 w-6 rounded-full bg-series-revenue" aria-hidden />
           {t("salesOverview")}
         </CardTitle>
         <CardDescription>{t("salesOverviewDescription")}</CardDescription>
       </CardHeader>
 
-      <CardContent className="px-3 py-5 sm:px-6">
+      <CardContent className="px-3 pb-2 sm:px-6">
         {isPending ? (
           <div className="h-72 animate-pulse rounded-md bg-muted" />
         ) : isError ? (
@@ -96,8 +97,8 @@ export function SalesChart({
           </div>
         ) : (
           <ChartContainer config={chartConfig} className="h-72 w-full">
-            <AreaChart data={chartData} margin={{ left: 4, right: 4 }}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <LineChart data={chartData} margin={{ left: 4, right: 4 }}>
+              <CartesianGrid vertical={false} stroke="var(--border)" />
 
               <XAxis
                 dataKey="date"
@@ -132,7 +133,7 @@ export function SalesChart({
                       fullFormat.format(parseDateKey(String(value)))
                     }
                     formatter={(value) => (
-                      <span className="font-semibold tabular-nums">
+                      <span className="font-semibold text-series-revenue tabular-nums">
                         {formatCurrency(Number(value), locale)}
                       </span>
                     )}
@@ -140,15 +141,14 @@ export function SalesChart({
                 }
               />
 
-              <Area
+              <Line
                 type="monotone"
                 dataKey="sales"
                 stroke="var(--color-sales)"
-                fill="var(--color-sales)"
-                fillOpacity={0.12}
-                strokeWidth={2}
+                dot={{ r: 3, fill: "var(--color-sales)" }}
+                strokeWidth={3}
               />
-            </AreaChart>
+            </LineChart>
           </ChartContainer>
         )}
       </CardContent>

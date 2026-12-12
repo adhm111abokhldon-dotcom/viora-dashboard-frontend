@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { DollarSign, ShoppingBag, TrendingDown, TrendingUp } from "lucide-react";
+import { DollarSign, ShoppingBag, TrendingUp } from "lucide-react";
 
 import AdvertisingTrendChart, {
   type AdvertisingTrendPoint,
@@ -12,7 +12,7 @@ import AdvertisingTrendChart, {
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import ReportDataTable from "@/components/ReportDataTable";
-import StatCard from "@/components/StatCard";
+import StatCard, { ProfitCard } from "@/components/StatCard";
 import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -192,34 +192,6 @@ export default function AdPerformanceDetails() {
     getSummaryValue(root, summary, "netProfitAfterAdvertising"),
   );
 
-  const primaryMetrics = [
-    {
-      key: "advertisingSpend",
-      label: ti("advertisingSpend"),
-      icon: DollarSign,
-      tone: "warning",
-      currency: true,
-    },
-    {
-      key: "profitBeforeAdvertising",
-      label: ti("profitBeforeAdvertising"),
-      icon: TrendingUp,
-      tone: "primary",
-      currency: true,
-    },
-    {
-      key: "netProfitAfterAdvertising",
-      label: ti("adProfit"),
-      icon: periodNetProfit !== undefined && periodNetProfit < 0 ? TrendingDown : TrendingUp,
-      tone:
-        periodNetProfit === undefined
-          ? "primary"
-          : periodNetProfit < 0
-            ? "destructive"
-            : "success",
-      currency: true,
-    },
-  ] as const;
   const orderMetrics = [
     ["linkedOrders", ti("linkedOrders")],
     ["cohortDeliveredOrders", ti("cohortDelivered")],
@@ -277,11 +249,13 @@ export default function AdPerformanceDetails() {
           <StatCard
             label={ti("totalSpend")}
             value={formatMetric(adQuery.data.totalSpend, locale, true)}
+            tone="spend"
             icon={DollarSign}
           />
           <StatCard
             label={ti("windsorSpend")}
             value={formatMetric(adQuery.data.windsorAdvertisingSpend, locale, true)}
+            tone="spend"
             icon={ShoppingBag}
           />
           <StatCard
@@ -323,20 +297,11 @@ export default function AdPerformanceDetails() {
             <>
               <section className="space-y-3">
                 <h2 className="text-sm font-semibold">{ti("headlineMetrics")}</h2>
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {primaryMetrics.map((metric) => (
-                    <StatCard
-                      key={metric.key}
-                      label={metric.label}
-                      value={formatMetric(
-                        getSummaryValue(root, summary, metric.key),
-                        locale,
-                        metric.currency,
-                      )}
-                      icon={metric.icon}
-                      tone={metric.tone}
-                    />
-                  ))}
+                <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]">
+                  <ProfitCard lead label={ti("adProfit")} amount={periodNetProfit} />
+                  <ProfitCard label={ti("profitBeforeAdvertising")} amount={metricNumber(getSummaryValue(root, summary, "profitBeforeAdvertising"))} />
+                  <StatCard label={ti("advertisingSpend")} icon={DollarSign} tone="spend"
+                    value={formatMetric(getSummaryValue(root, summary, "advertisingSpend"), locale, true)} />
                 </div>
               </section>
 

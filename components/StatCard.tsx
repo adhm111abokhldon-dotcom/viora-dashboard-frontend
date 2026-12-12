@@ -1,14 +1,47 @@
 "use client";
 
 import type { ComponentType, ReactNode } from "react";
-import { useLocale } from "next-intl";
-import { Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { Minus, ArrowDown, ArrowUp, Wallet } from "lucide-react";
 
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatProfit } from "@/lib/format";
 import type { Change } from "@/lib/metrics";
 import { cn } from "@/lib/utils";
 
-export type StatTone = "primary" | "success" | "warning" | "destructive";
+const tiles = {
+  primary: "bg-tile-revenue text-white",
+  spend: "bg-tile-spend text-white",
+  neutral: "bg-muted text-muted-foreground",
+  success: "bg-tile-profit text-white",
+  destructive: "bg-tile-loss text-white",
+  warning: "bg-tile-warning text-white",
+};
+export type StatTone = keyof typeof tiles;
+
+const values: Record<StatTone, string> = {
+  primary: "text-card-foreground",
+  spend: "text-card-foreground",
+  neutral: "text-card-foreground",
+  success: "text-success",
+  destructive: "text-destructive",
+  warning: "text-warning",
+};
+
+function profitTone(amount: number | undefined) {
+  if (!amount) return "neutral";
+  return amount > 0 ? "success" : "destructive";
+}
+
+export function profitClass(amount: number | undefined) {
+  return cn("font-semibold tabular-nums", values[profitTone(amount)]);
+}
+
+export function ProfitCard({ amount, ...props }: Omit<StatCardProps, "icon" | "value" | "tone"> & { amount: number | undefined }) {
+  const locale = useLocale();
+  return <StatCard {...props} icon={Wallet} tone={profitTone(amount)} value={formatProfit(amount, locale)} />;
+}
+
+export const headlineGrid = "grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.45fr)_repeat(3,minmax(0,1fr))]";
 
 interface StatCardProps {
   label?: string;
@@ -18,6 +51,7 @@ interface StatCardProps {
   description?: ReactNode;
   icon: ComponentType<{ className?: string }>;
   tone?: StatTone;
+  lead?: boolean;
   change?: Change | null;
   higherIsBetter?: boolean;
   isLoading?: boolean;
@@ -31,6 +65,8 @@ export default function StatCard({
   hint,
   description,
   icon: Icon,
+  lead = false,
+  tone = "neutral",
   change,
   higherIsBetter = true,
   isLoading = false,
@@ -38,6 +74,7 @@ export default function StatCard({
 }: StatCardProps) {
   const locale = useLocale();
 
+  const t = useTranslations("dashboard");
   const cardLabel = label ?? title ?? "";
   const cardHint = hint ?? description;
 
@@ -50,36 +87,37 @@ export default function StatCard({
 
   const TrendIcon =
     change?.trend === "up"
-      ? TrendingUp
+      ? ArrowUp
       : change?.trend === "down"
-        ? TrendingDown
+        ? ArrowDown
         : Minus;
 
   const changeColor = {
-    positive: "text-success",
-    negative: "text-destructive",
-    neutral: "text-muted-foreground",
+    positive: "bg-success-muted text-success",
+    negative: "bg-destructive-muted text-destructive",
+    neutral: "bg-muted text-muted-foreground",
   }[changeTone];
 
   return (
     <div
-      className={cn(
-        "flex min-w-0 items-start gap-3 rounded-lg border bg-card p-5",
-        dimmed && "text-muted-foreground",
-      )}
+      data-slot="stat-card"
+      aria-busy={dimmed || isLoading}
+      className={cn("flex min-w-0 flex-col gap-2 rounded-lg border p-4", dimmed ? "bg-muted" : "bg-card")}
     >
-      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-
-      <div className="min-w-0 flex-1">
-        <p className=" text-sm font-medium text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 xl:min-h-11">
+        <p className={cn("font-semibold", lead ? "text-lg" : "text-sm text-muted-foreground")}>
           {cardLabel}
         </p>
-
+        <span className={cn("grid shrink-0 place-items-center rounded-lg", lead ? "size-11" : "size-9", tiles[tone])}>
+          <Icon className={lead ? "size-6" : "size-5"} aria-hidden="true" />
+        </span>
+      </div>
+      <div className="min-w-0">
         {isLoading ? (
           <div className="mt-2 h-7 w-32 animate-pulse rounded-md bg-muted" />
         ) : (
-          <p className="mt-3 text-2xl font-bold leading-none tracking-tight tabular-nums">
-            {value}
+          <p className={cn("font-bold tracking-tight tabular-nums wrap-anywhere", lead ? "text-4xl" : "text-2xl xl:leading-10", values[tone])}>
+            <bdi dir="ltr">{value}</bdi>
           </p>
         )}
 
@@ -88,19 +126,20 @@ export default function StatCard({
             {change && (
               <span
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1 font-semibold tabular-nums",
+                  "inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold tabular-nums",
                   changeColor,
                 )}
               >
                 <TrendIcon
-                  className="size-3.5 rtl:-scale-x-100"
+                  className="size-3.5"
                   aria-hidden="true"
                 />
-                {formatNumber(change.ratio, locale, {
+                {!higherIsBetter && change.trend !== "flat" && t(change.trend === "up" ? "increase" : "decrease")}
+                <bdi dir="ltr">{formatNumber(change.ratio, locale, {
                   style: "percent",
                   signDisplay: "exceptZero",
                   maximumFractionDigits: 1,
-                })}
+                })}</bdi>
               </span>
             )}
 

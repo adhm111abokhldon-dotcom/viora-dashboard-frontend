@@ -55,6 +55,16 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
 
+  /* KPI tiles use white glyphs. Text uses the separate semantic palette. */
+  --color-tile-revenue: var(--tile-revenue);
+  --color-tile-spend: var(--tile-spend);
+  --color-tile-profit: var(--tile-profit);
+  --color-tile-loss: var(--tile-loss);
+  --color-tile-warning: var(--tile-warning);
+  --color-series-revenue: var(--series-revenue);
+  --color-series-spend: var(--series-spend);
+  --color-series-profit: var(--series-profit);
+
   /* Semantic */
   --color-primary-hover: var(--primary-hover);
   --color-success-muted: var(--success-muted);
@@ -129,6 +139,14 @@ html[lang="ar"] {
    ========================================================= */
 
 :root {
+  --tile-revenue: #2563eb;
+  --tile-spend: #475569;
+  --tile-profit: #078345;
+  --tile-loss: #d32a38;
+  --tile-warning: #a85a05;
+  --series-revenue: #1d58d4;
+  --series-spend: #526176;
+  --series-profit: #7541bf;
   --background: #f6f7f8;
   --foreground: #0f172a;
 
@@ -199,6 +217,11 @@ html[lang="ar"] {
    ========================================================= */
 
 .dark {
+  --tile-revenue: #2464dc;
+  --tile-spend: #566780;
+  --tile-profit: #078249;
+  --tile-loss: #d32f42;
+  --tile-warning: #aa5905;
   --background: #101113;
   --foreground: #f8fafc;
 
@@ -784,6 +807,12 @@ html[lang="ar"] {
 /* =========================================================
    BASE
    ========================================================= */
+
+:is(.dark, .viora, .nord, .dracula, .tokyo-night, .catppuccin, .one-dark) {
+  --series-revenue: #79b4ff;
+  --series-spend: #a4b2c6;
+  --series-profit: #c29aff;
+}
 
 /* Keep alternate palettes paired with their own foreground colors. */
 :is(.viora, .nord, .dracula, .tokyo-night, .catppuccin, .one-dark) {

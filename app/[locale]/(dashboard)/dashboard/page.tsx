@@ -3,7 +3,7 @@
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
-import { Banknote, Megaphone, Package, Wallet } from "lucide-react";
+import { Banknote, Megaphone, Package } from "lucide-react";
 
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
@@ -12,7 +12,7 @@ import { FinancialBreakdown } from "@/components/dashboard/FinancialBreakdown";
 import { OrderStatusBreakdown } from "@/components/dashboard/OrderStatusBreakdown";
 import { RecentOrders } from "@/components/dashboard/RecentOrders";
 import { SalesChart } from "@/components/dashboard/SalesChart";
-import StatCard from "@/components/StatCard";
+import StatCard, { ProfitCard, headlineGrid } from "@/components/StatCard";
 import { useReportRange } from "@/hooks/use-report-range";
 import { getOrders, getSalesByDayReport, getSummaryReport } from "@/lib/api";
 import { toDateKey } from "@/lib/date-range";
@@ -124,7 +124,7 @@ export default function DashboardPage() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
-      className="mx-auto w-full max-w-400 space-y-6"
+      className="mx-auto w-full max-w-400 space-y-4"
     >
       <PageHeader title={t("title")} description={t("description")} />
 
@@ -139,31 +139,30 @@ export default function DashboardPage() {
       ) : (
         <>
           <div
-            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className={headlineGrid}
             aria-busy={summaryQuery.isFetching}
           >
+            <ProfitCard
+              lead
+              title={t("netProfit")}
+              amount={current.netProfit}
+              change={change.netProfit}
+              description={comparisonNote}
+              isLoading={isLoading}
+              dimmed={isStale}
+            />
             <StatCard
               title={t("revenue")}
               value={money(current.revenue)}
               change={change.revenue}
               description={comparisonNote}
               icon={Banknote}
-              tone={"success"}
+              tone="primary"
               isLoading={isLoading}
               dimmed={isStale}
             />
             <StatCard
-              tone="success"
-              title={t("netProfit")}
-              value={money(current.netProfit)}
-              change={change.netProfit}
-              description={comparisonNote}
-              icon={Wallet}
-              isLoading={isLoading}
-              dimmed={isStale}
-            />
-            <StatCard
-              tone="destructive"
+              tone="spend"
               title={t("productCost")}
               value={money(current.productCost)}
               change={change.productCost}
@@ -174,7 +173,7 @@ export default function DashboardPage() {
               dimmed={isStale}
             />
             <StatCard
-              tone="destructive"
+              tone="spend"
               title={t("adSpend")}
               value={money(current.adSpend)}
               change={change.adSpend}

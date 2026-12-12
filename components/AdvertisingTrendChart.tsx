@@ -2,7 +2,7 @@
 
 import {
   Bar,
-  BarChart,
+  ComposedChart,
   CartesianGrid,
   Legend,
   Line,
@@ -52,14 +52,14 @@ export default function AdvertisingTrendChart({
   }
 
   const config = {
-    spend: { label: labels.spend, color: "var(--chart-1)" },
-    revenue: { label: labels.revenue, color: "var(--chart-2)" },
-    netProfit: { label: labels.netProfit, color: "var(--chart-3)" },
+    spend: { label: labels.spend, color: "var(--series-spend)" },
+    revenue: { label: labels.revenue, color: "var(--series-revenue)" },
+    netProfit: { label: labels.netProfit, color: "var(--series-profit)" },
   } satisfies ChartConfig;
 
   return (
     <ChartContainer config={config} className="h-[320px] w-full aspect-auto">
-      <BarChart data={data} margin={{ top: 8, right: 12, left: 8, bottom: 4 }}>
+      <ComposedChart data={data} margin={{ top: 8, right: 12, left: 8, bottom: 4 }}>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="date"
@@ -121,11 +121,11 @@ export default function AdvertisingTrendChart({
           dataKey="netProfit"
           type="monotone"
           stroke="var(--color-netProfit)"
-          strokeWidth={2}
+          strokeWidth={3}
           dot={false}
           connectNulls={false}
         />
-      </BarChart>
+      </ComposedChart>
     </ChartContainer>
   );
 }

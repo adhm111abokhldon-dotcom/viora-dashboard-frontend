@@ -154,6 +154,8 @@
     "netProfit": "صافي ربح المتجر بعد الإعلانات",
     "productCost": "تكلفة المنتجات",
     "adSpend": "الإنفاق الإعلاني",
+    "increase": "ارتفاع",
+    "decrease": "انخفاض",
     "comparedPrevious": "مقارنة بالفترة السابقة",
     "comparedCustom": "مقارنة بالفترة المخصصة",
     "comparisonLoading": "جارٍ تحميل المقارنة…",

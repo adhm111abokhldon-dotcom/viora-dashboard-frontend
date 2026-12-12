@@ -30,9 +30,9 @@ export function OrderStatusBreakdown({ counts, isLoading, dimmed = false }: Orde
     : pending + delivered + cancelled;
 
   return (
-    <Card className={cn("h-full shadow-none transition-opacity", dimmed && "opacity-60")}>
+    <Card className={cn("h-full transition-colors", dimmed && "bg-muted")}>
       <CardHeader className="border-b">
-        <CardTitle className="text-base font-semibold">{t("orderStatus")}</CardTitle>
+        <CardTitle className="text-lg font-semibold">{t("orderStatus")}</CardTitle>
         <CardDescription>{t("orderStatusDescription")}</CardDescription>
       </CardHeader>
 

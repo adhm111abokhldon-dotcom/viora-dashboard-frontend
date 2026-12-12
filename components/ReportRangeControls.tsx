@@ -33,13 +33,13 @@ export function ReportRangeControls({
   ];
 
   return (
-    <section className="rounded-xl border bg-card p-4 sm:p-5">
+    <section className="rounded-lg border bg-card p-3 sm:p-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         {/* Scrolls sideways on phones instead of wrapping into four rows */}
         <div
           role="group"
           aria-label={t("title")}
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+          className="flex flex-wrap gap-1.5"
         >
           {DATE_PRESETS.map((preset) => {
             const selected = range.selection === preset;
@@ -69,7 +69,7 @@ export function ReportRangeControls({
       </div>
 
       {showComparison && (
-        <div className="mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-3 flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-medium">{t("compareWith")}</p>
             <p className="text-xs text-muted-foreground">

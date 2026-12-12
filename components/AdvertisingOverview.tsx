@@ -9,10 +9,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Megaphone,
+  PackageCheck,
+  Receipt,
   RefreshCw,
   Search,
 } from "lucide-react";
 
+import StatCard, { ProfitCard, headlineGrid, profitClass } from "@/components/StatCard";
+import { formatProfit } from "@/lib/format";
 import AdvertisingTrendChart from "@/components/AdvertisingTrendChart";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
@@ -329,19 +333,21 @@ export default function AdvertisingOverview() {
   const primaryMetrics = [
     {
       label: ti("advertisingSpend"),
+      icon: Megaphone,
+      tone: "spend",
       value: money(summary?.advertisingSpend),
     },
     {
       label: ti("deliveredInRange"),
+      icon: PackageCheck,
+      tone: "neutral",
       value: count(summary?.deliveredOrders),
     },
     {
       label: ti("spendPerDeliveredOrder"),
+      icon: Receipt,
+      tone: "spend",
       value: summaryCostPerDeliveredOrder,
-    },
-    {
-      label: ti("adProfit"),
-      value: money(summary?.netProfitAfterAdvertising),
     },
   ] as const;
 
@@ -443,19 +449,12 @@ export default function AdvertisingOverview() {
                 {ti("headlineMetrics")}
               </h2>
 
-              <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
+              <div className={headlineGrid}>
+                <ProfitCard lead label={ti("adProfit")} amount={metricNumber(summary?.netProfitAfterAdvertising)} />
                 {primaryMetrics.map((metric) => (
-                  <div key={metric.label} className="bg-card px-4 py-3">
-                    <dt className="text-xs text-muted-foreground">
-                      {metric.label}
-                    </dt>
-
-                    <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums">
-                      {metric.value}
-                    </dd>
-                  </div>
+                  <StatCard key={metric.label} {...metric} />
                 ))}
-              </dl>
+              </div>
             </section>
           )}
         </CardContent>
@@ -604,15 +603,9 @@ export default function AdvertisingOverview() {
                           <TableCell>{costPerDeliveredCell(row)}</TableCell>
 
                           <TableCell
-                            className={
-                              netProfit === undefined
-                                ? undefined
-                                : netProfit < 0
-                                  ? "font-semibold text-destructive"
-                                  : "font-semibold text-success"
-                            }
+                            className={profitClass(netProfit)}
                           >
-                            {metricCell(row, "netProfitAfterAdvertising", true)}
+                            <bdi dir="ltr">{formatProfit(netProfit, locale)}</bdi>
                           </TableCell>
                         </TableRow>
                       );
@@ -648,15 +641,9 @@ export default function AdvertisingOverview() {
                           </div>
 
                           <span
-                            className={
-                              netProfit === undefined
-                                ? "font-semibold tabular-nums"
-                                : netProfit < 0
-                                  ? "font-semibold tabular-nums text-destructive"
-                                  : "font-semibold tabular-nums text-success"
-                            }
+                            className={profitClass(netProfit)}
                           >
-                            {metricCell(row, "netProfitAfterAdvertising", true)}
+                            <bdi dir="ltr">{formatProfit(netProfit, locale)}</bdi>
                           </span>
                         </div>
 

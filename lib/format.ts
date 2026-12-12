@@ -45,6 +45,12 @@ export function formatPercent(
   })}%`;
 }
 
+export function formatProfit(value: number | undefined, locale: AppLocale) {
+  if (value === undefined) return "—";
+  const sign = value > 0 ? "+" : value < 0 ? "-" : "";
+  return sign + formatCurrency(Math.abs(value), locale);
+}
+
 export function formatDate(value: string | Date, locale: AppLocale): string {
   const date = typeof value === "string" ? new Date(value) : value;
 
