@@ -2,9 +2,8 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { ImageOff } from "lucide-react";
-import type { OrderItem, Product, ProductListResponse } from "@/lib/api";
+import type { OrderItem, Product } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export function productImages(images: Product["images"] = []) {
@@ -17,25 +16,8 @@ export function productImages(images: Product["images"] = []) {
     .filter((url): url is string => Boolean(url && /^(https?:\/\/|\/(?!\/)|data:image\/)/i.test(url)));
 }
 
-// Reuse previously visited catalog pages without requesting each product.
-export function useCachedImages() {
-  const client = useQueryClient();
-  const cache = new Map<number, string[]>();
-  function add(product: Product) {
-    const urls = productImages(product.images);
-    if (urls.length) cache.set(product.id, urls);
-  }
-  for (const [, data] of client.getQueriesData<ProductListResponse | Product[]>({ queryKey: ["products"] })) {
-    (Array.isArray(data) ? data : data?.data)?.forEach(add);
-  }
-  for (const [, product] of client.getQueriesData<Product>({ queryKey: ["product"] })) {
-    if (product) add(product);
-  }
-  return (item: OrderItem) => [
-    ...productImages(item.productImageUrl ? [item.productImageUrl] : []),
-    ...productImages(item.product?.images),
-    ...(cache.get(item.productId) ?? []),
-  ];
+export function orderImages(item: OrderItem) {
+  return productImages(item.productImageUrl ? [item.productImageUrl] : []);
 }
 
 export function ProductThumbnail({ urls, className }: { urls: string[]; className?: string }) {

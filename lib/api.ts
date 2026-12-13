@@ -259,7 +259,7 @@ export type OrderItem = {
   quantity: number;
   unitSalePrice: number | string;
   unitCost: number | string;
-  productImageUrl?: string | null;
+  productImageUrl: string | null;
   product?: { name: string; images?: Product["images"] } | null;
 };
 
@@ -364,6 +364,11 @@ export async function updateOrder(
 
 export async function deliverOrder(id: number): Promise<Order> {
   return request<Order>(`/orders/${id}/deliver`, { method: "PATCH" });
+}
+
+export async function deleteOrder(id: number) {
+  const result = await request<{ id: number; deleted: boolean }>("/orders/" + id, { method: "DELETE" });
+  if (!result.deleted || result.id !== id) throw new Error("Deletion was not confirmed");
 }
 
 export async function cancelOrder(id: number): Promise<Order> {
@@ -510,6 +515,7 @@ export type AdsSyncResponse = {
 };
 
 export type AdFilters = {
+  campaignName?: string;
   search?: string;
   status?: "active" | "inactive";
 };
@@ -580,6 +586,7 @@ function dateRangeQuery(dateRange: DateRange & PerformanceFilters = {}): string 
     adsPage: dateRange.adsPage,
     adsLimit: dateRange.adsLimit,
     search: dateRange.search,
+    campaignName: dateRange.campaignName,
     status: dateRange.status,
     page: dateRange.page,
     limit: dateRange.limit,
@@ -669,6 +676,7 @@ export type ProductPerformanceReportResponse = {
 };
 
 export type AdvertisingPerformanceSummary = {
+  costPerDeliveredOrder?: ReportMetric | null;
   adCount: number;
   linkedOrders: number;
   deliveredOrders: number;
@@ -686,6 +694,10 @@ export type AdvertisingPerformanceSummary = {
 };
 
 export type AdvertisingPerformanceListResponse = {
+  campaigns?: (AdvertisingPerformanceSummary & {
+    campaignId: string | null;
+    campaignName: string | null;
+  })[];
   data: JsonValue[];
   meta: PaginationMeta;
   summary: AdvertisingPerformanceSummary;
@@ -758,6 +770,7 @@ export async function getAdvertisingPerformanceList(
 export type InventoryStockStatus = "out_of_stock" | "low_stock" | "in_stock";
 
 export type InventoryStockItem = {
+  productImageUrl: string | null;
   id: number;
   name: string;
   productNumber: string | null;

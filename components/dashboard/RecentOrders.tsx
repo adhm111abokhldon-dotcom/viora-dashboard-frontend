@@ -5,7 +5,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { ShoppingBag } from "lucide-react";
 
 import ErrorState from "@/components/ErrorState";
-import OrderActions from "@/components/OrderActions";
+import { ProductThumbnail, orderImages } from "@/components/ProductThumbnail";
 import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,12 +25,13 @@ import {
 } from "@/components/ui/table";
 import { Link } from "@/i18n/navigation";
 import type { getOrders } from "@/lib/api";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDate, formatCurrency } from "@/lib/format";
 
 type OrdersResult = Awaited<ReturnType<typeof getOrders>>;
 
 export function RecentOrders({ query }: { query: UseQueryResult<OrdersResult> }) {
   const t = useTranslations("dashboard");
+  const orders = useTranslations("orders");
   const te = useTranslations("errors");
   const locale = useLocale();
   return (
@@ -67,9 +68,8 @@ export function RecentOrders({ query }: { query: UseQueryResult<OrdersResult> })
               <TableRow className="hover:bg-transparent">
                 <TableHead>{t("tableOrder")}</TableHead>
                 <TableHead>{t("tableCustomer")}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t("tableItems")}</TableHead>
+                <TableHead className="hidden sm:table-cell">{orders("total")}</TableHead>
                 <TableHead>{t("tableStatus")}</TableHead>
-                <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
 
@@ -77,7 +77,8 @@ export function RecentOrders({ query }: { query: UseQueryResult<OrdersResult> })
               {query.data.data.map((order) => (
                 <TableRow key={order.id}>
                   <TableCell className="font-semibold tabular-nums">
-                    <Link href={`/orders/${order.id}`} className="hover:underline">
+                    <Link href={`/orders/${order.id}`} className="flex items-center gap-2 hover:underline">
+                      <ProductThumbnail urls={order.items.flatMap(orderImages)} className="size-9" />
                       #{order.orderNumber ?? `ORD-${order.id}`}
                     </Link>
                     <div className="text-xs font-normal text-muted-foreground">
@@ -85,21 +86,14 @@ export function RecentOrders({ query }: { query: UseQueryResult<OrdersResult> })
                     </div>
                   </TableCell>
 
-                  <TableCell className="font-medium">{order.customerName}</TableCell>
+                  <TableCell className="max-w-28 truncate font-medium">{order.customerName}</TableCell>
 
                   <TableCell className="hidden sm:table-cell">
-                    {formatNumber(
-                      order.items.reduce((sum, item) => sum + item.quantity, 0),
-                      locale,
-                    )}
+                    {formatCurrency(Number(order.totalAmount), locale)}
                   </TableCell>
 
                   <TableCell>
                     <StatusBadge status={order.status} />
-                  </TableCell>
-
-                  <TableCell>
-                    <OrderActions order={order} />
                   </TableCell>
                 </TableRow>
               ))}

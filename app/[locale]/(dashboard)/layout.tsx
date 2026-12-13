@@ -326,7 +326,7 @@ export default function DashboardLayout({
         <AppSidebar />
 
         <div className="flex min-h-svh min-w-0 flex-1 flex-col">
-          <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-b bg-background px-4">
+          <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-b bg-card px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <SidebarTrigger className="-ms-1" />
 
@@ -375,7 +375,7 @@ export default function DashboardLayout({
             </div>
           </div>
 
-          <div className="flex-1 p-4 sm:p-6">{children}</div>
+          <div className="min-w-0 flex-1 p-3 sm:p-6">{children}</div>
         </div>
       </SidebarProvider>
     </AuthGuard>

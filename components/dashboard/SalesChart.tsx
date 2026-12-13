@@ -42,6 +42,7 @@ export function SalesChart({
   onRetry,
 }: SalesChartProps) {
   const t = useTranslations("dashboard");
+  const op = useTranslations("operations");
   const te = useTranslations("errors");
   const locale = useLocale();
   const isRtl = locale === "ar";
@@ -50,6 +51,7 @@ export function SalesChart({
     () =>
       (data ?? []).map((point) => ({
         date: point.date,
+        profit: toMetric(point.netProfitAfterAdvertising) ?? null,
         sales: toMetric(point.sales) ?? null,
       })),
     [data],
@@ -71,6 +73,7 @@ export function SalesChart({
   );
 
   const chartConfig = {
+    profit: { label: op("profit"), color: "var(--series-profit)" },
     sales: { label: t("chartSales"), color: "var(--series-revenue)" },
   } satisfies ChartConfig;
 
@@ -79,11 +82,11 @@ export function SalesChart({
       className={cn("transition-colors", dimmed && "bg-muted")}
     >
       <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2 text-lg font-semibold">
-          <span className="h-1 w-6 rounded-full bg-series-revenue" aria-hidden />
-          {t("salesOverview")}
-        </CardTitle>
-        <CardDescription>{t("salesOverviewDescription")}</CardDescription>
+        <CardTitle className="text-lg font-semibold">{op("trend")}</CardTitle>
+        <CardDescription className="flex gap-4 font-semibold">
+          <span className="text-series-revenue">● {op("sales")}</span>
+          <span className="text-series-profit">● {op("profit")}</span>
+        </CardDescription>
       </CardHeader>
 
       <CardContent className="px-3 pb-2 sm:px-6">
@@ -97,7 +100,7 @@ export function SalesChart({
           </div>
         ) : (
           <ChartContainer config={chartConfig} className="h-72 w-full">
-            <LineChart data={chartData} margin={{ left: 4, right: 4 }}>
+            <LineChart data={chartData} margin={{ left: 16, right: 16 }} style={{direction:"ltr"}}>
               <CartesianGrid vertical={false} stroke="var(--border)" />
 
               <XAxis
@@ -132,8 +135,9 @@ export function SalesChart({
                     labelFormatter={(value) =>
                       fullFormat.format(parseDateKey(String(value)))
                     }
-                    formatter={(value) => (
-                      <span className="font-semibold text-series-revenue tabular-nums">
+                    formatter={(value, name) => (
+                      <span className={cn("font-semibold tabular-nums",name === "profit" ? "text-series-profit" : "text-series-revenue")}>
+                        {name === "profit" ? op("profit") : op("sales")}{" "}
                         {formatCurrency(Number(value), locale)}
                       </span>
                     )}
@@ -142,12 +146,13 @@ export function SalesChart({
               />
 
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="sales"
                 stroke="var(--color-sales)"
                 dot={{ r: 3, fill: "var(--color-sales)" }}
                 strokeWidth={3}
               />
+              <Line type="linear" dataKey="profit" stroke="var(--color-profit)" dot={{r: 3, fill: "var(--color-profit)"}} strokeWidth={3} />
             </LineChart>
           </ChartContainer>
         )}

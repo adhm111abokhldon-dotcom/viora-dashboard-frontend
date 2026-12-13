@@ -15,7 +15,11 @@ import {
   Search,
 } from "lucide-react";
 
-import StatCard, { ProfitCard, headlineGrid, profitClass } from "@/components/StatCard";
+import StatCard, {
+  ProfitCard,
+  headlineGrid,
+  profitClass,
+} from "@/components/StatCard";
 import { formatProfit } from "@/lib/format";
 import AdvertisingTrendChart from "@/components/AdvertisingTrendChart";
 import EmptyState from "@/components/EmptyState";
@@ -65,6 +69,7 @@ type SortKey = "spend" | "costPerDelivered" | "netProfit";
 type AdRow = {
   id: number;
   adName?: string | null;
+  campaignName?: string | null;
   externalAdId?: string | null;
   performance?: JsonValue;
 };
@@ -180,6 +185,7 @@ function costPerDeliveredOrder(row: AdRow): number | undefined {
 }
 
 export default function AdvertisingOverview() {
+  const op = useTranslations("operations");
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
   const tc = useTranslations("common");
@@ -207,7 +213,10 @@ export default function AdvertisingOverview() {
   const [sortKey, setSortKey] = useState<SortKey>("netProfit");
   const [syncOpen, setSyncOpen] = useState(false);
 
+  const [campaignsView, setCampaignsView] = useState(false);
+  const [campaignName, setCampaignName] = useState("");
   const filters = {
+    campaignName: campaignName || undefined,
     search: search || undefined,
     status: status === "all" ? undefined : status,
   };
@@ -300,15 +309,8 @@ export default function AdvertisingOverview() {
 
   const count = (value: JsonValue | undefined) => displayMetric(value, locale);
 
-  const totalSpend = metricNumber(summary?.advertisingSpend);
-  const deliveredOrders = metricNumber(summary?.deliveredOrders);
-
-  const summaryCostPerDeliveredOrder =
-    totalSpend !== undefined &&
-    deliveredOrders !== undefined &&
-    deliveredOrders > 0
-      ? formatCurrency(totalSpend / deliveredOrders, locale)
-      : "—";
+  const campaigns = performanceQuery.data?.campaigns;
+  const summaryCostPerDeliveredOrder = money(summary?.costPerDeliveredOrder);
 
   const chartData = (dailyQuery.data ?? []).map((item) => ({
     date: item.date,
@@ -364,10 +366,10 @@ export default function AdvertisingOverview() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-400 space-y-6">
+    <div className="mx-auto w-full max-w-400 space-y-4">
       <PageHeader
         title={ti("adsTitle")}
-        description={ti("adsDescription")}
+        compact
         actions={
           <Button variant="outline" onClick={() => setSyncOpen(true)}>
             <RefreshCw className="size-4" />
@@ -376,19 +378,11 @@ export default function AdvertisingOverview() {
         }
       />
 
-      {/* Windsor sync information */}
-      <Card className="shadow-none">
-        <CardContent className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm">{ti("spendSourceNote")}</p>
-
-          {syncedAt && (
-            <p className="shrink-0 text-xs text-muted-foreground">
-              {ti("lastSuccessfulSync", { date: syncedAt })}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
+      {syncedAt && (
+        <p className="text-xs text-muted-foreground">
+          {ti("lastSuccessfulSync", { date: syncedAt })}
+        </p>
+      )}
       <ReportRangeControls range={range} showComparison={false} />
       <div className="flex flex-wrap items-center gap-2">
         {(["all", "active", "inactive"] as const).map((view) => (
@@ -396,11 +390,32 @@ export default function AdvertisingOverview() {
             key={view}
             variant={status === view ? "default" : "outline"}
             aria-pressed={status === view}
-            onClick={() => { setStatus(view); setPage(1); }}
+            onClick={() => {
+              setStatus(view);
+              setPage(1);
+            }}
           >
-            {ti(view === "all" ? "all" : view === "active" ? "activeAds" : "inactiveAds")}
+            {ti(
+              view === "all"
+                ? "all"
+                : view === "active"
+                  ? "activeAds"
+                  : "inactiveAds",
+            )}
           </Button>
         ))}
+        {campaignName && (
+          <Button
+            variant="outline"
+            className="max-w-full"
+            onClick={() => {
+              setCampaignName("");
+              setPage(1);
+            }}
+          >
+            <span className="truncate">{campaignName}</span> ×
+          </Button>
+        )}
         <label className="relative w-full sm:ms-auto sm:max-w-xs">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -412,54 +427,377 @@ export default function AdvertisingOverview() {
           />
         </label>
       </div>
-      <Card className="shadow-none">
-        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle className="text-base font-semibold">
-              {ti("performanceTitle")}
-            </CardTitle>
-
-            <CardDescription>{ti("performanceDescription")}</CardDescription>
+      <div>
+        {!enabled ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {ti("chooseCustomDates")}
+          </p>
+        ) : performanceQuery.isError && !performanceQuery.data ? (
+          <ErrorState
+            description={te("fetchInsights")}
+            onRetry={() => void performanceQuery.refetch()}
+          />
+        ) : performanceQuery.isPending || !performanceQuery.data ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div
+                key={index}
+                className="h-24 animate-pulse rounded-lg border bg-card"
+              />
+            ))}
           </div>
+        ) : (
+          <section aria-labelledby="ads-headline-metrics">
+            <h2 id="ads-headline-metrics" className="sr-only">
+              {ti("headlineMetrics")}
+            </h2>
 
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {!enabled ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              {ti("chooseCustomDates")}
-            </p>
-          ) : performanceQuery.isError && !performanceQuery.data ? (
-            <ErrorState
-              description={te("fetchInsights")}
-              onRetry={() => void performanceQuery.refetch()}
-            />
-          ) : performanceQuery.isPending || !performanceQuery.data ? (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {Array.from({ length: 3 }, (_, index) => (
-                <div
-                  key={index}
-                  className="h-24 animate-pulse rounded-lg border bg-card"
-                />
+            <div className={headlineGrid}>
+              <ProfitCard
+                lead
+                label={ti("adProfit")}
+                amount={metricNumber(summary?.netProfitAfterAdvertising)}
+              />
+              {primaryMetrics.map((metric) => (
+                <StatCard key={metric.label} {...metric} />
               ))}
             </div>
-          ) : (
-            <section aria-labelledby="ads-headline-metrics">
-              <h2 id="ads-headline-metrics" className="sr-only">
-                {ti("headlineMetrics")}
-              </h2>
+          </section>
+        )}
+      </div>
 
-              <div className={headlineGrid}>
-                <ProfitCard lead label={ti("adProfit")} amount={metricNumber(summary?.netProfitAfterAdvertising)} />
-                {primaryMetrics.map((metric) => (
-                  <StatCard key={metric.label} {...metric} />
+      <div className="flex items-center gap-2">
+        <Button
+          variant={!campaignsView ? "default" : "outline"}
+          aria-pressed={!campaignsView}
+          onClick={() => setCampaignsView(false)}
+        >
+          {op("ads")}
+        </Button>
+        <Button
+          variant={campaignsView ? "default" : "outline"}
+          aria-pressed={campaignsView}
+          disabled={!campaigns}
+          onClick={() => setCampaignsView(true)}
+        >
+          {op("campaigns")}
+        </Button>
+      </div>
+      {campaignsView && campaigns ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {op("matched")} · {formatNumber(campaigns.length, locale)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 divide-y">
+              {campaigns.map((group) => (
+                <div
+                  key={JSON.stringify([group.campaignId, group.campaignName])}
+                  className="grid items-center gap-3 py-3 md:grid-cols-[minmax(0,1fr)_3fr]"
+                >
+                  <div className="min-w-0">
+                    {group.campaignName ? (
+                      <button
+                        className="cursor-pointer text-start font-semibold text-primary underline-offset-4 hover:underline focus-visible:ring-2 wrap-anywhere"
+                        title={op("campaignFilter")}
+                        onClick={() => {
+                          setCampaignName(group.campaignName ?? "");
+                          setPage(1);
+                          setCampaignsView(false);
+                        }}
+                      >
+                        {group.campaignName}
+                      </button>
+                    ) : (
+                      op("noCampaign")
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {op("ads")} · {formatNumber(group.adCount, locale)}
+                    </p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-xs lg:grid-cols-4">
+                    <div>
+                      <dt className="text-muted-foreground">
+                        {ti("advertisingSpend")}
+                      </dt>
+                      <dd className="mt-1 text-sm font-semibold">
+                        {money(group.advertisingSpend)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">
+                        {ti("deliveredInRange")}
+                      </dt>
+                      <dd className="mt-1 text-sm font-semibold">
+                        {count(group.deliveredOrders)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">
+                        {ti("spendPerDeliveredOrder")}
+                      </dt>
+                      <dd className="mt-1 text-sm font-semibold">
+                        {money(group.costPerDeliveredOrder)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">{op("profit")}</dt>
+                      <dd className="mt-1 text-sm">
+                        <bdi
+                          dir="ltr"
+                          className={profitClass(
+                            metricNumber(group.netProfitAfterAdvertising),
+                          )}
+                        >
+                          {formatProfit(
+                            metricNumber(group.netProfitAfterAdvertising),
+                            locale,
+                          )}
+                        </bdi>
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              ))}
+              {!campaigns.length && <p className="py-4">{ti("noAdsMatch")}</p>}
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="shadow-none">
+          <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="space-y-1">
+              <CardTitle className="text-base font-semibold">
+                {ti("adsPerformanceTable")}
+              </CardTitle>
+
+              <CardDescription>{ti("adsTableDescription")}</CardDescription>
+            </div>
+
+            <FilterSelect<SortKey>
+              label={ti("sortAds")}
+              value={sortKey}
+              onChange={setSortKey}
+              options={[
+                { value: "netProfit", label: ti("sortByNetProfit") },
+                { value: "spend", label: ti("sortBySpend") },
+                {
+                  value: "costPerDelivered",
+                  label: ti("sortByCostPerDelivered"),
+                },
+              ]}
+            />
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+            {adsQuery.isError ? (
+              <ErrorState
+                description={te("fetchAdvertising")}
+                onRetry={() => void adsQuery.refetch()}
+              />
+            ) : adsQuery.isPending ||
+              (performanceQuery.isPending && !performanceQuery.data) ? (
+              <div className="space-y-3">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <div
+                    key={index}
+                    className="h-12 animate-pulse rounded-md bg-muted"
+                  />
                 ))}
               </div>
-            </section>
-          )}
-        </CardContent>
-      </Card>
+            ) : performanceQuery.isError && !performanceQuery.data ? (
+              <ErrorState
+                description={te("fetchInsights")}
+                onRetry={() => void performanceQuery.refetch()}
+              />
+            ) : visibleRows.length === 0 ? (
+              <EmptyState
+                icon={Megaphone}
+                title={search ? ti("noAdsMatch") : ti("noAds")}
+                description={search ? undefined : ti("noPerformanceRecords")}
+              />
+            ) : (
+              <>
+                {performanceQuery.isFetching && (
+                  <p
+                    role="status"
+                    className="mb-3 text-xs text-muted-foreground"
+                  >
+                    {tc("loading")}
+                  </p>
+                )}
 
+                <div className="hidden overflow-x-auto md:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead>{ti("adRecord")}</TableHead>
+                        <TableHead>{ti("advertisingSpend")}</TableHead>
+                        <TableHead>{ti("linkedOrders")}</TableHead>
+                        <TableHead>{ti("deliveredInRange")}</TableHead>
+                        <TableHead>{ti("spendPerDeliveredOrder")}</TableHead>
+                        <TableHead>{ti("adProfit")}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+
+                    <TableBody>
+                      {visibleRows.map((row) => {
+                        const netProfit = metricNumber(
+                          readMetric(
+                            row.performance,
+                            "netProfitAfterAdvertising",
+                          ),
+                        );
+
+                        return (
+                          <TableRow key={row.id}>
+                            <TableCell>
+                              <Link
+                                href={`/advertising/${row.id}`}
+                                className="block max-w-52 truncate font-medium text-primary hover:underline"
+                              >
+                                {row.adName ||
+                                  row.externalAdId ||
+                                  ti("adRecord")}
+                              </Link>
+
+                              <p className="text-xs text-muted-foreground">
+                                {row.campaignName ||
+                                  ti("adDetailsTitle", {
+                                    id: formatNumber(row.id, locale),
+                                  })}
+                              </p>
+                            </TableCell>
+
+                            <TableCell>{spendCell(row)}</TableCell>
+
+                            <TableCell>
+                              {metricCell(row, "linkedOrders")}
+                            </TableCell>
+
+                            <TableCell>
+                              {displayMetric(deliveredOrderCount(row), locale)}
+                            </TableCell>
+
+                            <TableCell>{costPerDeliveredCell(row)}</TableCell>
+
+                            <TableCell className={profitClass(netProfit)}>
+                              <bdi dir="ltr">
+                                {formatProfit(netProfit, locale)}
+                              </bdi>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Mobile layout */}
+                <div className="space-y-3 md:hidden">
+                  {visibleRows.map((row) => {
+                    const netProfit = metricNumber(
+                      readMetric(row.performance, "netProfitAfterAdvertising"),
+                    );
+
+                    return (
+                      <Card key={row.id} className="shadow-none">
+                        <CardContent className="space-y-3 p-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <Link
+                                href={`/advertising/${row.id}`}
+                                className="font-semibold text-primary hover:underline wrap-anywhere"
+                              >
+                                {row.adName ||
+                                  row.externalAdId ||
+                                  ti("adRecord")}
+                              </Link>
+
+                              <p className="text-xs text-muted-foreground">
+                                {row.campaignName ||
+                                  ti("adDetailsTitle", {
+                                    id: formatNumber(row.id, locale),
+                                  })}
+                              </p>
+                            </div>
+
+                            <span className={profitClass(netProfit)}>
+                              <bdi dir="ltr">
+                                {formatProfit(netProfit, locale)}
+                              </bdi>
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3 border-t pt-3 text-sm">
+                            <div>
+                              <p className="text-xs text-muted-foreground">
+                                {ti("advertisingSpend")}
+                              </p>
+
+                              <p className="mt-1 font-medium tabular-nums">
+                                {spendCell(row)}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-xs text-muted-foreground">
+                                {ti("linkedOrders")}
+                              </p>
+
+                              <p className="mt-1 font-medium tabular-nums">
+                                {metricCell(row, "linkedOrders")}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-xs text-muted-foreground">
+                                {ti("deliveredInRange")}
+                              </p>
+
+                              <p className="mt-1 font-medium tabular-nums">
+                                {displayMetric(
+                                  deliveredOrderCount(row),
+                                  locale,
+                                )}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-xs text-muted-foreground">
+                                {ti("spendPerDeliveredOrder")}
+                              </p>
+
+                              <p className="mt-1 font-medium tabular-nums">
+                                {costPerDeliveredCell(row)}
+                              </p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+            {meta && meta.totalPages > 1 && (
+              <Pagination
+                currentPage={meta.page}
+                totalPages={meta.totalPages}
+                hasPreviousPage={meta.page > 1}
+                hasNextPage={meta.page < meta.totalPages}
+                onPrevious={() => setPage(meta.page - 1)}
+                onNext={() => setPage(meta.page + 1)}
+                onFirst={() => setPage(1)}
+                onLast={() => setPage(meta.totalPages)}
+                isFetching={performanceQuery.isFetching || adsQuery.isFetching}
+              />
+            )}
+          </CardContent>
+        </Card>
+      )}
       {/* Daily performance chart */}
       <Card className="shadow-none">
         <CardHeader className="space-y-1">
@@ -492,220 +830,6 @@ export default function AdvertisingOverview() {
                 netProfit: ti("storeProfit"),
               }}
               emptyMessage={ti("noDailyPerformance")}
-            />
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Ads performance table */}
-      <Card className="shadow-none">
-        <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-1">
-            <CardTitle className="text-base font-semibold">
-              {ti("adsPerformanceTable")}
-            </CardTitle>
-
-            <CardDescription>{ti("adsTableDescription")}</CardDescription>
-          </div>
-
-          <FilterSelect<SortKey>
-            label={ti("sortAds")}
-            value={sortKey}
-            onChange={setSortKey}
-            options={[
-              { value: "netProfit", label: ti("sortByNetProfit") },
-              { value: "spend", label: ti("sortBySpend") },
-              { value: "costPerDelivered", label: ti("sortByCostPerDelivered") },
-            ]}
-          />
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {adsQuery.isError ? (
-            <ErrorState description={te("fetchAdvertising")} onRetry={() => void adsQuery.refetch()} />
-          ) : adsQuery.isPending || (performanceQuery.isPending && !performanceQuery.data) ? (
-            <div className="space-y-3">
-              {Array.from({ length: 5 }, (_, index) => (
-                <div
-                  key={index}
-                  className="h-12 animate-pulse rounded-md bg-muted"
-                />
-              ))}
-            </div>
-          ) : performanceQuery.isError && !performanceQuery.data ? (
-            <ErrorState
-              description={te("fetchInsights")}
-              onRetry={() => void performanceQuery.refetch()}
-            />
-          ) : visibleRows.length === 0 ? (
-            <EmptyState
-              icon={Megaphone}
-              title={search ? ti("noAdsMatch") : ti("noAds")}
-              description={search ? undefined : ti("noPerformanceRecords")}
-            />
-          ) : (
-            <>
-              {performanceQuery.isFetching && (
-                <p role="status" className="mb-3 text-xs text-muted-foreground">
-                  {tc("loading")}
-                </p>
-              )}
-
-              <div className="hidden overflow-x-auto md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead>{ti("adRecord")}</TableHead>
-                      <TableHead>{ti("advertisingSpend")}</TableHead>
-                      <TableHead>{ti("linkedOrders")}</TableHead>
-                      <TableHead>{ti("deliveredInRange")}</TableHead>
-                      <TableHead>{ti("spendPerDeliveredOrder")}</TableHead>
-                      <TableHead>{ti("adProfit")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-
-                  <TableBody>
-                    {visibleRows.map((row) => {
-                      const netProfit = metricNumber(
-                        readMetric(
-                          row.performance,
-                          "netProfitAfterAdvertising",
-                        ),
-                      );
-
-                      return (
-                        <TableRow key={row.id}>
-                          <TableCell>
-                            <Link
-                              href={`/advertising/${row.id}`}
-                              className="font-medium text-primary hover:underline"
-                            >
-                              {row.adName || row.externalAdId || ti("adRecord")}
-                            </Link>
-
-                            <p className="text-xs text-muted-foreground">
-                              {ti("adDetailsTitle", {
-                                id: formatNumber(row.id, locale),
-                              })}
-                            </p>
-                          </TableCell>
-
-                          <TableCell>{spendCell(row)}</TableCell>
-
-                          <TableCell>
-                            {metricCell(row, "linkedOrders")}
-                          </TableCell>
-
-                          <TableCell>
-                            {displayMetric(deliveredOrderCount(row), locale)}
-                          </TableCell>
-
-                          <TableCell>{costPerDeliveredCell(row)}</TableCell>
-
-                          <TableCell
-                            className={profitClass(netProfit)}
-                          >
-                            <bdi dir="ltr">{formatProfit(netProfit, locale)}</bdi>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Mobile layout */}
-              <div className="space-y-3 md:hidden">
-                {visibleRows.map((row) => {
-                  const netProfit = metricNumber(
-                    readMetric(row.performance, "netProfitAfterAdvertising"),
-                  );
-
-                  return (
-                    <Card key={row.id} className="shadow-none">
-                      <CardContent className="space-y-3 p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <Link
-                              href={`/advertising/${row.id}`}
-                              className="font-semibold text-primary hover:underline"
-                            >
-                              {row.adName || row.externalAdId || ti("adRecord")}
-                            </Link>
-
-                            <p className="text-xs text-muted-foreground">
-                              {ti("adDetailsTitle", {
-                                id: formatNumber(row.id, locale),
-                              })}
-                            </p>
-                          </div>
-
-                          <span
-                            className={profitClass(netProfit)}
-                          >
-                            <bdi dir="ltr">{formatProfit(netProfit, locale)}</bdi>
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3 border-t pt-3 text-sm">
-                          <div>
-                            <p className="text-xs text-muted-foreground">
-                              {ti("advertisingSpend")}
-                            </p>
-
-                            <p className="mt-1 font-medium tabular-nums">
-                              {spendCell(row)}
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="text-xs text-muted-foreground">
-                              {ti("linkedOrders")}
-                            </p>
-
-                            <p className="mt-1 font-medium tabular-nums">
-                              {metricCell(row, "linkedOrders")}
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="text-xs text-muted-foreground">
-                              {ti("deliveredInRange")}
-                            </p>
-
-                            <p className="mt-1 font-medium tabular-nums">
-                              {displayMetric(deliveredOrderCount(row), locale)}
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="text-xs text-muted-foreground">
-                              {ti("spendPerDeliveredOrder")}
-                            </p>
-
-                            <p className="mt-1 font-medium tabular-nums">
-                              {costPerDeliveredCell(row)}
-                            </p>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            </>
-          )}
-          {meta && meta.totalPages > 1 && (
-            <Pagination
-              currentPage={meta.page}
-              totalPages={meta.totalPages}
-              hasPreviousPage={meta.page > 1}
-              hasNextPage={meta.page < meta.totalPages}
-              onPrevious={() => setPage(meta.page - 1)}
-              onNext={() => setPage(meta.page + 1)}
-              onFirst={() => setPage(1)}
-              onLast={() => setPage(meta.totalPages)}
-              isFetching={performanceQuery.isFetching || adsQuery.isFetching}
             />
           )}
         </CardContent>

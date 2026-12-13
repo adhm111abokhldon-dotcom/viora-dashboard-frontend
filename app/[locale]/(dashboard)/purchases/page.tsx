@@ -9,7 +9,7 @@ import { ReportRangeControls } from "@/components/ReportRangeControls";
 import { FilterSelect } from "@/components/FilterSelect";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/Pagination";
 import {
@@ -22,6 +22,8 @@ import {
 } from "@/components/ui/table";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
+import { SearchChoice } from "@/components/SearchChoice";
+import { getInventory } from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import { getPurchases } from "@/lib/api";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
@@ -39,6 +41,8 @@ export default function PurchasesPage() {
   const [supplier, setSupplier] = useState("");
   const range = useReportRange("max", () => setPage(1));
   const { from, to } = range.apiRange ?? {};
+  const inventory = useQuery({queryKey:["inventory"],queryFn:getInventory});
+  const ti = useTranslations("integration");
   const [productId, setProductId] = useState("");
 
   useEffect(() => {
@@ -80,10 +84,10 @@ export default function PurchasesPage() {
   const hasFilters = Boolean(searchText || supplier || from || to || productId);
 
   return (
-    <div className="mx-auto w-full max-w-400 space-y-7">
+    <div className="mx-auto w-full max-w-400 space-y-4">
       <PageHeader
         title={t("title")}
-        description={t("description")}
+        compact
         actions={
           <Button render={<Link href="/purchases/add-purchase" />}>
             {t("add")}
@@ -95,8 +99,6 @@ export default function PurchasesPage() {
         <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <CardTitle className="text-base font-semibold">{t("listTitle")}</CardTitle>
-            <CardDescription>{t("listDescription")}</CardDescription>
-            <CardDescription>{t("totalUnavailable")}</CardDescription>
           </div>
           <label className="relative w-full sm:max-w-xs">
             <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -109,7 +111,7 @@ export default function PurchasesPage() {
             />
           </label>
         </CardHeader>
-        <CardContent className="space-y-4 pt-5">
+        <CardContent className="space-y-4">
           <ReportRangeControls range={range} showComparison={false} />
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="space-y-1.5 text-sm">
@@ -123,19 +125,10 @@ export default function PurchasesPage() {
                 placeholder={t("supplierPlaceholder")}
               />
             </label>
-            <label className="space-y-1.5 text-sm">
-              <span className="font-medium">{t("productFilter")}</span>
-              <Input
-                type="number"
-                min="1"
-                step="1"
-                value={productId}
-                onChange={(event) => {
-                  setProductId(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
+            {inventory.isError ? <label>{t("productFilter")}<Input type="number" min="1" value={productId} onChange={(e)=>{setProductId(e.target.value);setPage(1)}} /></label> :
+              <SearchChoice label={ti("productName")} className="min-w-0" disabled={inventory.isPending}
+                value={productId} onChange={id=>{setProductId(id);setPage(1)}}
+                options={[{value:"",label:ti("all")},...(inventory.data ?? []).map(p=>({value:String(p.id),label:p.name+" · "+(p.productNumber ?? p.id)}))]} />}
             <FilterSelect
               label={t("pageSize")}
               value={limit}

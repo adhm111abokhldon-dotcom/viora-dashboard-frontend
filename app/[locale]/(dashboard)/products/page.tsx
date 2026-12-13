@@ -62,15 +62,16 @@ export default function ProductsPage() {
 
   return (
     <div className="mx-auto max-w-400 space-y-5">
-      <PageHeader compact title={t("title")} actions={
+      <PageHeader compact title={t("title")} actions={<>
+        <Button variant="outline" render={<Link href="/inventory" />}><Boxes />{ti("inventoryTitle")}</Button>
         <Button render={<Link href="/purchases/add-purchase" />}>
           <Plus />{ui("newProduct")}
         </Button>
-      } />
+      </>} />
       <Metrics items={[
         { label: search ? ui("matching") : t("totalProducts"), value: count(query.data?.meta.total), icon: Package },
         { label: ui("units"), value: count(units), icon: Boxes },
-        { label: ui("stockAlert"), value: count(out), icon: AlertTriangle },
+        { label: ui("stockAlert"), value: count(out), icon: AlertTriangle, tone: out ? "destructive" : undefined },
       ]} />
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
@@ -100,7 +101,7 @@ export default function ProductsPage() {
                 const state = empty ? t("outOfStock") : low ? t("lowStock") :
                   !product.isAvailable ? ti("unavailable") : t("inStock");
                 return (
-                  <li key={product.id} className={cn("grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-4 text-sm hover:bg-accent md:gap-4 md:px-6", columns)}>
+                  <li key={product.id} className={cn("grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 text-sm hover:bg-accent md:gap-4 md:px-6", columns)}>
                     <div className="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
                       <ProductThumbnail urls={productImages(product.images)} />
                       <div className="min-w-0 text-start">
@@ -117,9 +118,9 @@ export default function ProductsPage() {
                     <bdi dir="ltr" className="justify-self-start font-semibold tabular-nums max-md:col-start-1 max-md:row-start-2">
                       {formatCurrency(Number(product.defaultSalePrice), locale)}
                     </bdi>
-                    <span className="tabular-nums max-md:col-start-2 max-md:row-start-2 max-md:text-xs">
-                      <span className="md:hidden">{ui("quantity")} </span>{count(quantity)}
-                    </span>
+                    <Link href={`/inventory?product=${product.id}`} title={ti("inventoryMovements")} className="font-semibold tabular-nums underline underline-offset-4 hover:text-primary max-md:col-start-2 max-md:row-start-2 max-md:text-xs">
+                      <span className="md:hidden">{ui("quantity")} </span>{count(quantity)}<span className="sr-only"> {ti("inventoryMovements")}</span>
+                    </Link>
                     <Badge variant={empty ? "negative" : low ? "warning" : "secondary"} className="max-md:justify-self-end">
                       {state}
                     </Badge>

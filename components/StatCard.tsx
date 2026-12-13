@@ -52,6 +52,7 @@ interface StatCardProps {
   icon: ComponentType<{ className?: string }>;
   tone?: StatTone;
   lead?: boolean;
+  hero?: boolean;
   change?: Change | null;
   higherIsBetter?: boolean;
   isLoading?: boolean;
@@ -65,6 +66,7 @@ export default function StatCard({
   hint,
   description,
   icon: Icon,
+  hero = false,
   lead = false,
   tone = "neutral",
   change,
@@ -102,7 +104,7 @@ export default function StatCard({
     <div
       data-slot="stat-card"
       aria-busy={dimmed || isLoading}
-      className={cn("flex min-w-0 flex-col gap-2 rounded-lg border p-4", dimmed ? "bg-muted" : "bg-card")}
+      className={cn("flex min-w-0 flex-col gap-2 rounded-lg border p-4", dimmed ? "bg-muted" : "bg-card", hero && "justify-center gap-5 p-6 sm:p-7")}
     >
       <div className="flex items-center justify-between gap-2 xl:min-h-11">
         <p className={cn("font-semibold", lead ? "text-lg" : "text-sm text-muted-foreground")}>
@@ -116,7 +118,7 @@ export default function StatCard({
         {isLoading ? (
           <div className="mt-2 h-7 w-32 animate-pulse rounded-md bg-muted" />
         ) : (
-          <p className={cn("font-bold tracking-tight tabular-nums wrap-anywhere", lead ? "text-4xl" : "text-2xl xl:leading-10", values[tone])}>
+          <p className={cn("font-bold tracking-tight tabular-nums wrap-anywhere", hero ? "text-5xl 2xl:text-6xl" : lead ? "text-4xl" : "text-2xl xl:leading-10", values[tone])}>
             <bdi dir="ltr">{value}</bdi>
           </p>
         )}

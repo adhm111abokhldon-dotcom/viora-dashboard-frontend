@@ -46,43 +46,36 @@ const navigation = [
     titleKey: "overview",
     url: "/dashboard",
     icon: LayoutDashboard,
-    descriptionKey: "dashboardSubtitle",
-  },
-  {
-    titleKey: "products",
-    url: "/products",
-    icon: Boxes,
-    descriptionKey: "productsSubtitle",
-  },
-  {
-    titleKey: "inventory",
-    url: "/inventory",
-    icon: Warehouse,
-    descriptionKey: "inventorySubtitle",
   },
   {
     titleKey: "orders",
     url: "/orders",
     icon: ShoppingCart,
-    descriptionKey: "ordersSubtitle",
+  },
+  {
+    titleKey: "products",
+    url: "/products",
+    icon: Boxes,
+  },
+  {
+    titleKey: "inventory",
+    url: "/inventory",
+    icon: Warehouse,
   },
   {
     titleKey: "purchases",
     url: "/purchases",
     icon: ReceiptText,
-    descriptionKey: "purchasesSubtitle",
-  },
-  {
-    titleKey: "reports",
-    url: "/reports",
-    icon: BarChart3,
-    descriptionKey: "reportsSubtitle",
   },
   {
     titleKey: "advertising",
     url: "/advertising",
     icon: Megaphone,
-    descriptionKey: "advertisingSubtitle",
+  },
+  {
+    titleKey: "reports",
+    url: "/reports",
+    icon: BarChart3,
   },
 ] as const;
 
@@ -90,6 +83,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const t = useTranslations("nav");
+  const op = useTranslations("operations");
   const toast = useAppToast();
 
   async function handleLogout() {
@@ -127,22 +121,27 @@ export function AppSidebar() {
 
       <SidebarContent className="px-2">
         <SidebarGroup className="px-1 py-5">
-          <SidebarGroupLabel className="mb-2 h-7 px-3 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
+          <SidebarGroupLabel className="mb-2 h-7 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {t("main")}
           </SidebarGroupLabel>
 
           <SidebarGroupContent>
-            <SidebarMenu className="gap-2">
+            <SidebarMenu className="gap-1">
               {navigation.map((item) => {
                 const isActive =
                   pathname === item.url ||
                   (item.url !== "/dashboard" &&
                     pathname.startsWith(`${item.url}/`));
 
-                const title = t(item.titleKey);
+                const title = item.titleKey === "orders" ? op("queue") : t(item.titleKey);
 
                 return (
                   <SidebarMenuItem key={item.url}>
+                    {(item.titleKey === "orders" || item.titleKey === "advertising") && (
+                      <SidebarGroupLabel className="mt-4 border-t pt-3 pb-4 text-xs font-bold text-muted-foreground">
+                        {op(item.titleKey === "orders" ? "operations" : "analysis")}
+                      </SidebarGroupLabel>
+                    )}
                     <SidebarMenuButton
                       render={
                         <Link href={item.url}>
@@ -152,9 +151,9 @@ export function AppSidebar() {
                       }
                       isActive={isActive}
                       tooltip={title}
-                      className={`h-11 gap-3 rounded-md px-3 text-sm font-medium ${
+                      className={`h-11 gap-3 rounded-lg px-3 text-sm font-medium ${
                         isActive
-                          ? "bg-sidebar-primary text-sidebar-primary-foreground "
+                          ? "bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
                           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                       }`}
                     />

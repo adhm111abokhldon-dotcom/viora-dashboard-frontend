@@ -1,3 +1,6 @@
+import { profitClass } from "@/components/StatCard";
+import { toMetric } from "@/lib/metrics";
+import { formatProfit } from "@/lib/format";
 import type { AppLocale } from "@/lib/format";
 import type { JsonValue } from "@/lib/api";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
@@ -142,7 +145,7 @@ export default function ReportDataTable({
             <tr key={index} className="border-b last:border-0">
               {columns.map((column) => (
                 <td key={column} className="px-3 py-2.5 align-top">
-                  {column in row ? formatValue(column, row[column], locale) : "—"}
+                  {/profit/i.test(column) && toMetric(row[column]) !== undefined ? <bdi dir="ltr" className={profitClass(toMetric(row[column]))}>{formatProfit(toMetric(row[column]), locale)}</bdi> : column in row ? formatValue(column, row[column], locale) : "—"}
                 </td>
               ))}
             </tr>

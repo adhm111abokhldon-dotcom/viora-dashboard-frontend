@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Clock3, DollarSign, ReceiptText, Plus, CircleCheck, CircleDashed, PackageCheck, Wallet, X, ShoppingBag } from "lucide-react";
+import { Clock3, ReceiptText, Plus, CircleCheck, CircleDashed, PackageCheck, Wallet, X, ShoppingBag } from "lucide-react";
 import { useReportRange } from "@/hooks/use-report-range";
 import { DateRangePicker } from "@/components/DateRangePicker";
-import { useCachedImages, ProductThumbnail } from "@/components/ProductThumbnail";
-import { ListSearch, Metrics } from "@/components/ListControls";
+import { orderImages, ProductThumbnail } from "@/components/ProductThumbnail";
+import { ListSearch } from "@/components/ListControls";
 import { AdChoice } from "@/components/SearchChoice";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,16 @@ import { toMetric } from "@/lib/metrics";
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
 export default function OrdersPage() {
+  return <Suspense><QueueRoute /></Suspense>;
+}
+
+function QueueRoute() {
+  const view = useSearchParams().get("view") ?? "";
+  return <OrdersQueue key={view} view={view} />;
+}
+
+function OrdersQueue({view}: {view:string}) {
+  const op = useTranslations("operations");
   const t = useTranslations("orders");
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
@@ -42,11 +53,11 @@ export default function OrdersPage() {
   const [limit, setLimit] = useState(10);
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<OrderStatus | "">("");
+  const [status, setStatus] = useState<OrderStatus | "">(view === "pending" ? "pending" : view === "due" ? "delivered" : "");
   const range = useReportRange("max", () => setPage(1));
   const { from, to } = range.apiRange ?? {};
   const [adId, setAdId] = useState("");
-  const [payment, setPayment] = useState("");
+  const [payment, setPayment] = useState(view === "due" ? "false" : "");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -95,27 +106,35 @@ export default function OrdersPage() {
     return count === undefined ? "—" : formatNumber(count, locale);
   }
   const gross = toMetric(summary?.grossUnreceivedAmount);
-  const netProfitValue = toMetric(summary?.netProfitAfterAdvertising);
+
+  const queues = [
+    {label:t("allOrders"),value:countLabel(summary?.totalOrders),icon:ShoppingBag,status:"", payment:""},
+    {label:t("pending"),value:countLabel(summary?.pendingOrders),icon:Clock3,status:"pending", payment:""},
+    {label:t("delivered"),value:countLabel(summary?.deliveredOrders),icon:PackageCheck,status:"delivered", payment:""},
+    {label:op("due"),value:gross === undefined ? "—" : formatCurrency(gross,locale),icon:Wallet,status:"delivered",payment:"false"},
+  ] as const;
 
   const ui = useTranslations("catalogUI");
-  const images = useCachedImages();
-  const columns = "xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1.2fr)_0.8fr_0.9fr_1fr_minmax(0,1fr)_2rem]";
+  const columns = "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1.1fr)_0.8fr_0.85fr_1fr_minmax(0,0.9fr)_minmax(13rem,2fr)]";
 
   return (
     <div className="mx-auto max-w-400 space-y-5">
-      <PageHeader compact title={t("title")} actions={
+      <PageHeader compact title={op("queue")} actions={
         <Button render={<Link href="/orders/add-order" />}><Plus />{t("newOrder")}</Button>
       } />
       <div className="space-y-2">
       <p className="text-xs font-medium text-muted-foreground">{ui("allTime")}</p>
-      <Metrics items={[
-        { label: t("totalOrders"), value: countLabel(summary?.totalOrders), icon: ShoppingBag },
-        { label: t("pending"), value: countLabel(summary?.pendingOrders), icon: Clock3 },
-        { label: t("delivered"), value: countLabel(summary?.deliveredOrders), icon: PackageCheck },
-        { label: ui("gross"), value: gross === undefined ? "—" : formatCurrency(gross, locale), icon: Wallet },
-        { label: ui("net"), value: netProfitValue === undefined ? "—" : formatCurrency(netProfitValue, locale), icon: DollarSign,
-          tone: !netProfitValue ? undefined : netProfitValue < 0 ? "destructive" : "success" },
-      ]} />
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {queues.map(({label,value,icon:Icon,status:next,payment:paid}) => (
+          <button key={label} type="button" aria-pressed={status === next && paid === payment}
+            className="flex items-center gap-3 rounded-lg border bg-card p-3 text-start hover:bg-accent focus-visible:ring-2 aria-pressed:border-primary aria-pressed:inset-ring aria-pressed:inset-ring-primary"
+            onClick={() => { setStatus(next); setPayment(paid); setPage(1); }}>
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-tile-spend text-white in-aria-pressed:bg-tile-revenue"><Icon className="size-5" /></span>
+            <span className="min-w-0"><span className="block text-xs font-medium text-muted-foreground">{label}</span>
+              <bdi className="block text-lg font-bold tabular-nums wrap-anywhere">{value}</bdi></span>
+          </button>
+        ))}
+      </div>
       </div>
       {overviewQuery.isError && <p role="alert" className="text-sm text-destructive">{te("fetchReports")}</p>}
       <Card className="gap-0 overflow-hidden py-0">
@@ -160,25 +179,25 @@ export default function OrdersPage() {
         ) : query.isPending ? (
           <div className="m-5 h-72 animate-pulse rounded-lg bg-muted" aria-label={ti("loading")} />
         ) : !query.data.data.length ? (
-          <EmptyState icon={ReceiptText} title={hasFilters ? t("emptyFiltered") : t("empty")} />
+          <EmptyState icon={ReceiptText} title={hasFilters ? t("emptyFiltered") : t("empty")} action={page > 1 ? <Button onClick={()=>setPage(page - 1)}>{op("backPage")}</Button> : undefined} />
         ) : (
           <>
-            <div className={cn("hidden items-center gap-3 border-y bg-muted px-5 py-3 text-xs font-medium text-muted-foreground xl:grid", columns)}>
+            <div className={cn("hidden items-center gap-2 border-y bg-muted px-5 py-3 text-xs font-medium text-muted-foreground xl:grid", columns)}>
               <span>{ui("order")}</span><span>{ui("customer")}</span><span>{ui("sales")}</span>
               <span>{ti("status")}</span><span>{ui("payment")}</span><span>{ui("ad")}</span>
-              <span className="sr-only">{ti("actions")}</span>
+              <span>{ti("actions")}</span>
             </div>
             <ul className="divide-y max-xl:border-t" aria-busy={query.isFetching}>
               {query.data.data.map((order) => {
                 const ad = order.ad ?? ads.data?.find((item) => item.id === order.adId);
-                const amount = order.items.reduce((sum, item) => sum + item.quantity * Number(item.unitSalePrice), 0) + Number(order.deliveryCharged);
+                const amount = Number(order.totalAmount);
                 const additional = order.items.length - 1;
                 const PaidIcon = order.isPaymentReceived ? CircleCheck : CircleDashed;
                 return (
-                  <li key={order.id} className={cn("grid grid-cols-[1fr_auto_auto] items-center gap-3 px-4 py-4 text-sm hover:bg-accent sm:px-5", columns)}>
+                  <li key={order.id} className={cn("grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-3 text-sm hover:bg-accent sm:px-5", columns)}>
                     <Link href={`/orders/${order.id}`} className="group flex min-w-0 items-center gap-3 rounded-md focus-visible:ring-2">
                       <span className="relative shrink-0">
-                        <ProductThumbnail urls={order.items.flatMap(images)} className="size-11" />
+                        <ProductThumbnail urls={order.items.flatMap(orderImages)} className="size-11" />
                         {additional > 0 && <span dir="ltr" aria-label={ui("more", { count: additional })}
                           className="absolute -end-1.5 -bottom-1 rounded-full border-2 border-card bg-foreground px-1 text-[10px] leading-4 font-bold text-background">+{additional}</span>}
                       </span>
@@ -204,7 +223,10 @@ export default function OrdersPage() {
                         </Link>
                       ) : <span className="text-muted-foreground">—</span>}
                     </div>
-                    <div className="justify-self-end max-xl:col-start-3 max-xl:row-start-1"><OrderActions order={order} /></div>
+                    <div className="max-xl:col-span-full max-xl:row-start-4 max-xl:border-t max-xl:pt-2">
+                      <OrderActions order={order} onChanged={() => { if (page > 1 && query.data.data.length === 1 && (order.status === "cancelled" || status || payment)) setPage(page - 1); }} />
+                    </div>
+                    <Button className="col-start-3 row-start-1 xl:hidden" size="sm" variant="outline" render={<Link href={`/orders/${order.id}`} />}>{op("actions")}</Button>
                   </li>
                 );
               })}

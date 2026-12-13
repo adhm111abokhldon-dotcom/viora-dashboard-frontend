@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { ProductThumbnail, useCachedImages } from "@/components/ProductThumbnail";
+import { ProductThumbnail, orderImages } from "@/components/ProductThumbnail";
 
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
@@ -12,18 +12,15 @@ import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import StatusBadge from "@/components/StatusBadge";
 import { getOrder } from "@/lib/api";
-import { useOrderStatusMutation } from "@/hooks/use-order-status-mutation";
+import OrderActions from "@/components/OrderActions";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
 export default function OrderDetailPage() {
   const { id: idParam } = useParams<{ id: string }>();
   const id = Number(idParam);
   const locale = useLocale();
-  const images = useCachedImages();
   const t = useTranslations("orders");
   const ui = useTranslations("catalogUI");
-  const collection = useOrderStatusMutation();
-  const actions = useTranslations("orders.actions");
   const edit = useTranslations("orders.edit");
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
@@ -58,7 +55,7 @@ export default function OrderDetailPage() {
         total + item.quantity * Number(item.unitSalePrice),
       0,
     );
-  const orderTotal = subtotal + Number(order.deliveryCharged);
+  const orderTotal = Number(order.totalAmount);
 
   return (
     <div className="mx-auto w-full max-w-400 space-y-7">
@@ -70,23 +67,7 @@ export default function OrderDetailPage() {
             <Button variant="outline" render={<Link href="/orders" />}>
               {edit("backToOrders")}
             </Button>
-            {order.status === "delivered" && (
-              <Button
-                disabled={collection.isPending}
-                onClick={() => collection.mutate({
-                  id,
-                  action: "collection",
-                  received: !order.isPaymentReceived,
-                })}
-              >
-                {actions(order.isPaymentReceived ? "undoCollection" : "collect")}
-              </Button>
-            )}
-            {order.status === "pending" && (
-              <Button render={<Link href={`/orders/${order.id}/edit`} />}>
-                {edit("title")}
-              </Button>
-            )}
+            <OrderActions order={order} detail />
           </>
         }
       />
@@ -122,7 +103,7 @@ export default function OrderDetailPage() {
             <CardContent className="divide-y">
               {order.items.map((item, index) => (
                 <div key={item.id ?? index} className="flex items-start gap-3 py-4">
-                  <ProductThumbnail urls={images(item)} className="size-14" />
+                  <ProductThumbnail urls={orderImages(item)} className="size-14" />
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="font-medium wrap-anywhere"><bdi>{item.productName || item.product?.name || ti("productNameUnavailable")}</bdi></p>
                     <p className="text-sm text-muted-foreground"><bdi dir="ltr">{numberFormat(item.quantity)} × {money(item.unitSalePrice)}</bdi></p>

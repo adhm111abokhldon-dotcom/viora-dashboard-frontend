@@ -3,7 +3,8 @@
 import { useReportRange } from "@/hooks/use-report-range";
 import { ReportRangeControls } from "@/components/ReportRangeControls";
 import { FinancialBreakdown } from "@/components/dashboard/FinancialBreakdown";
-import { toMetric as metricNumber } from "@/lib/metrics";
+import StatCard, { ProfitCard, headlineGrid } from "@/components/StatCard";
+import { getChange, toMetric as metricNumber } from "@/lib/metrics";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
@@ -12,7 +13,6 @@ import {
   DollarSign,
   Package,
   ShoppingBag,
-  TrendingUp,
 } from "lucide-react";
 import {
   Bar,
@@ -51,93 +51,13 @@ import {
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { containerVariants, itemVariants } from "@/lib/motion";
 
-type SummaryTone = "primary" | "success" | "warning" | "destructive";
-
-const summaryStyles: Record<SummaryTone, { icon: string; border: string }> = {
-  primary: {
-    icon: "bg-primary text-primary-foreground",
-    border: "border-s-primary",
-  },
-  success: {
-    icon: "bg-success text-success-foreground",
-    border: "border-s-success",
-  },
-  warning: {
-    icon: "bg-warning text-warning-foreground",
-    border: "border-s-warning",
-  },
-  destructive: {
-    icon: "bg-destructive text-destructive-foreground",
-    border: "border-s-destructive",
-  },
-};
-
-function SummaryCard({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  tone = "primary",
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  icon: typeof DollarSign;
-  tone?: SummaryTone;
-}) {
-  const styles = summaryStyles[tone];
-
-  return (
-    <div className={`flex min-w-0 items-start gap-4 rounded-lg border border-s-4 bg-card px-5 py-5 ${styles.border}`}>
-      <div className={`flex size-11 shrink-0 items-center justify-center rounded-md ${styles.icon}`}>
-        <Icon className="size-5" />
-      </div>
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-bold leading-none tabular-nums">{value}</p>
-        {hint && <p className="mt-2 truncate text-xs text-muted-foreground">{hint}</p>}
-      </div>
-    </div>
-  );
-}
-
-type TileTone = "success" | "warning" | "destructive" | "primary";
-
-const tileToneClass: Record<TileTone, string> = {
-  success: "text-success",
-  warning: "text-warning",
-  destructive: "text-destructive",
-  primary: "text-foreground",
-};
-
-function MetricTile({
-  label,
-  value,
-  hint,
-  tone = "primary",
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: TileTone;
-}) {
-  return (
-    <div className="min-w-0 rounded-lg border bg-card p-4">
-      <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1.5 truncate text-lg font-semibold tabular-nums ${tileToneClass[tone]}`}>
-        {value}
-      </p>
-      {hint && <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
 function metricText(value: ReportMetric | undefined, locale: "en" | "ar") {
   const parsed = metricNumber(value);
   return parsed === undefined ? "—" : formatCurrency(parsed, locale);
 }
 
 export default function ReportsPage() {
+  const dashboard = useTranslations("dashboard");
   const t = useTranslations("reports");
   const ti = useTranslations("integration");
   const tStatus = useTranslations("status");
@@ -177,6 +97,13 @@ export default function ReportsPage() {
     enabled,
   });
 
+  const comparison = range.comparisonApiRange;
+  const prior = useQuery({
+    queryKey: ["reports", "summary", comparison],
+    enabled: Boolean(comparison),
+    queryFn: () => getSummaryReport(comparison ?? {}),
+  });
+  const previous = prior.data?.summary;
   const report = summaryQuery.data;
   const summary = report?.summary;
   const netProfit = metricNumber(summary?.netProfitAfterAdvertising);
@@ -192,8 +119,8 @@ export default function ReportsPage() {
     cancelled: { label: tStatus("cancelled"), color: "var(--destructive)" },
   } satisfies ChartConfig;
   const salesChartConfig = {
-    sales: { label: t("chartSales"), color: "var(--chart-1)" },
-    profit: { label: t("chartProfit"), color: "var(--chart-2)" },
+    sales: { label: t("chartSales"), color: "var(--series-revenue)" },
+    profit: { label: t("chartProfit"), color: "var(--series-profit)" },
   } satisfies ChartConfig;
   const salesChartData = salesQuery.data?.map((row) => ({
     date: row.date,
@@ -216,7 +143,7 @@ export default function ReportsPage() {
           title={t("title")}
           description={t("description")}
         />
-        <ReportRangeControls range={range} showComparison={false} />
+        <ReportRangeControls range={range} />
       </motion.div>
       {summaryQuery.isPending ? (
         <ReportsLoading />
@@ -224,32 +151,15 @@ export default function ReportsPage() {
         <ErrorState description={te("reports")} onRetry={() => void summaryQuery.refetch()} />
       ) : (
         <>
-          <motion.div variants={itemVariants} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <SummaryCard
-              label={t("productSales")}
-              value={metricText(summary?.productRevenue, locale)}
-              hint={ti("deliveredBasis")}
-              icon={DollarSign}
-            />
-            <SummaryCard
-              label={ti("storeProfit")}
-              value={metricText(summary?.netProfitAfterAdvertising, locale)}
-              hint={ti("deliveredBasis")}
-              icon={TrendingUp}
-              tone={netProfit === undefined ? "primary" : netProfit < 0 ? "destructive" : "success"}
-            />
-            <SummaryCard
-              label={t("totalOrders")}
-              value={count(totalOrders)}
-              hint={ti("createdBasis")}
-              icon={ShoppingBag}
-            />
-            <SummaryCard
-              label={ti("productCount")}
-              value={count(report?.productCount)}
-              hint={ti("deliveredBasis")}
-              icon={Package}
-            />
+          <motion.div variants={itemVariants} className={headlineGrid}>
+            <ProfitCard lead label={ti("storeProfit")} amount={netProfit}
+              change={getChange(netProfit, metricNumber(previous?.netProfitAfterAdvertising))}
+              hint={prior.isError ? dashboard("comparisonFailed") : ti("deliveredBasis")} />
+            <StatCard label={t("productSales")} value={metricText(summary?.productRevenue,locale)}
+              change={getChange(metricNumber(summary?.productRevenue), metricNumber(previous?.productRevenue))} icon={DollarSign} tone="primary" />
+            <StatCard label={t("totalOrders")} value={count(totalOrders)} icon={ShoppingBag} tone="spend"
+              change={getChange(totalOrders,metricNumber(previous?.totalOrders))} hint={ti("createdBasis")} />
+            <StatCard label={ti("productCount")} value={count(report?.productCount)} icon={Package} tone="spend" hint={ti("deliveredBasis")} />
           </motion.div>
 
           <motion.div variants={itemVariants}>
@@ -319,6 +229,7 @@ export default function ReportsPage() {
               <Card className="h-full shadow-none">
                 <CardHeader className="gap-1 border-b">
                   <CardTitle className="text-base font-semibold">{t("orderStatus")}</CardTitle>
+                  <span className="text-sm font-medium">{t("deliveryRate")} · {deliveryQuery.isPending ? ti("loading") : deliveryRate === undefined ? "—" : formatNumber(deliveryRate,locale,{maximumFractionDigits:1})+"%"}</span>
                   <CardDescription>{t("orderStatusDescription")}</CardDescription>
                 </CardHeader>
                 <CardContent className="pt-6">
@@ -395,27 +306,6 @@ export default function ReportsPage() {
               );
             })}
           </div>
-
-          <motion.div variants={itemVariants}>
-            <Card className="shadow-none">
-              <CardHeader className="gap-1 border-b">
-                <CardTitle className="text-base font-semibold">{t("businessSnapshot")}</CardTitle>
-                <CardDescription>{t("businessSnapshotDescription")}</CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-3">
-                <MetricTile label={tStatus("pending")} value={count(report?.pending)} tone="warning" />
-                <MetricTile label={tStatus("delivered")} value={count(report?.delivered)} tone="success" />
-                <MetricTile label={tStatus("cancelled")} value={count(report?.cancelled)} tone="destructive" />
-                <MetricTile
-                  label={t("deliveryRate")}
-                  value={deliveryQuery.isError || deliveryRate === undefined ? "—" : `${formatNumber(deliveryRate, locale, { maximumFractionDigits: 1 })}%`}
-                  hint={deliveryQuery.isPending ? ti("loading") : undefined}
-                />
-                <MetricTile label={ti("deliveryCharged")} value={metricText(summary?.deliveryCharged, locale)} />
-                <MetricTile label={ti("actualDeliveryCost")} value={metricText(summary?.actualDeliveryCost, locale)} />
-              </CardContent>
-            </Card>
-          </motion.div>
 
           {productPerformanceQuery.isError && (
             <p role="alert" className="text-sm text-destructive">{te("fetchReports")}</p>

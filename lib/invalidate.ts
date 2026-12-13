@@ -9,12 +9,13 @@ function refresh(client: QueryClient, keys: readonly QueryKey[]) {
 export function invalidateOrder(
   client: QueryClient,
   ...[change, id]: [change: "create"] | [
-    change: "edit" | "editStock" | "deliver" | "cancel" | "collection",
+    change: "edit" | "editStock" | "deliver" | "cancel" | "collection" | "delete",
     id: number,
   ]
 ) {
   const keys: QueryKey[] = [["orders"]];
-  if (id !== undefined) keys.push(["order", id]);
+  if (change === "delete") client.removeQueries({queryKey: ["order", id], exact: true});
+  else if (id !== undefined) keys.push(["order", id]);
   if (change === "collection") {
     keys.push(["reports", "summary"], ["reports", "orders-overview"]);
   } else {

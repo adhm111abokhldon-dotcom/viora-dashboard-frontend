@@ -3,19 +3,25 @@
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { motion } from "motion/react";
-import { Banknote, Megaphone, Package } from "lucide-react";
+import {
+  Banknote,
+  Megaphone,
+  PackageCheck,
+  Wallet,
+  ArrowUpRight,
+} from "lucide-react";
 
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 
-import { FinancialBreakdown } from "@/components/dashboard/FinancialBreakdown";
+import { Link } from "@/i18n/navigation";
 import { OrderStatusBreakdown } from "@/components/dashboard/OrderStatusBreakdown";
 import { RecentOrders } from "@/components/dashboard/RecentOrders";
 import { SalesChart } from "@/components/dashboard/SalesChart";
-import StatCard, { ProfitCard, headlineGrid } from "@/components/StatCard";
+import StatCard, { ProfitCard } from "@/components/StatCard";
 import { useReportRange } from "@/hooks/use-report-range";
 import { getOrders, getSalesByDayReport, getSummaryReport } from "@/lib/api";
-import { toDateKey } from "@/lib/date-range";
+import { formatWindow, toDateKey } from "@/lib/date-range";
 import { formatCurrency } from "@/lib/format";
 import { getChange, toMetric } from "@/lib/metrics";
 import { cn } from "@/lib/utils";
@@ -26,6 +32,9 @@ export default function DashboardPage() {
   const te = useTranslations("errors");
   const locale = useLocale();
 
+  const statusLabel = useTranslations("status");
+  const op = useTranslations("operations");
+  const ui = useTranslations("catalogUI");
   const range = useReportRange("last-7-days");
   const { apiRange, comparisonApiRange, activeWindow } = range;
 
@@ -78,7 +87,8 @@ export default function DashboardPage() {
   const current = {
     revenue: toMetric(summary?.productRevenue),
     netProfit: toMetric(summary?.netProfitAfterAdvertising),
-    productCost: toMetric(summary?.productCost),
+    delivered: toMetric(summary?.deliveredOrders),
+    due: toMetric(summary?.grossUnreceivedAmount),
     adSpend: toMetric(summary?.advertisingSpend),
   };
 
@@ -88,9 +98,9 @@ export default function DashboardPage() {
       current.netProfit,
       toMetric(previous?.netProfitAfterAdvertising),
     ),
-    productCost: getChange(
-      current.productCost,
-      toMetric(previous?.productCost),
+    delivered: getChange(
+      current.delivered,
+      toMetric(previous?.deliveredOrders),
     ),
     adSpend: getChange(current.adSpend, toMetric(previous?.advertisingSpend)),
   };
@@ -126,7 +136,15 @@ export default function DashboardPage() {
       transition={{ duration: 0.2 }}
       className="mx-auto w-full max-w-400 space-y-4"
     >
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHeader
+        compact
+        title={t("title")}
+        actions={
+          <span className="text-sm font-semibold text-muted-foreground">
+            {formatWindow(activeWindow, locale) ?? ui("allTime")}
+          </span>
+        }
+      />
 
       {/* Controls stay mounted through loading and errors */}
       <ReportRangeControls range={range} />
@@ -137,60 +155,69 @@ export default function DashboardPage() {
           onRetry={() => void summaryQuery.refetch()}
         />
       ) : (
-        <>
-          <div
-            className={headlineGrid}
-            aria-busy={summaryQuery.isFetching}
-          >
-            <ProfitCard
-              lead
-              title={t("netProfit")}
-              amount={current.netProfit}
-              change={change.netProfit}
-              description={comparisonNote}
-              isLoading={isLoading}
-              dimmed={isStale}
-            />
+        <section
+          className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)]"
+          aria-busy={summaryQuery.isFetching}
+        >
+          <ProfitCard
+            hero
+            lead
+            title={
+              current.netProfit === 0
+                ? op("zero")
+                : current.netProfit !== undefined && current.netProfit < 0
+                  ? op("loss")
+                  : t("netProfit")
+            }
+            amount={current.netProfit}
+            change={change.netProfit}
+            description={comparisonNote}
+            isLoading={isLoading}
+            dimmed={isStale}
+          />
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border [&>div]:rounded-none [&>div]:border-0">
             <StatCard
               title={t("revenue")}
               value={money(current.revenue)}
               change={change.revenue}
-              description={comparisonNote}
               icon={Banknote}
               tone="primary"
               isLoading={isLoading}
               dimmed={isStale}
             />
             <StatCard
-              tone="spend"
-              title={t("productCost")}
-              value={money(current.productCost)}
-              change={change.productCost}
-              higherIsBetter={false}
-              description={comparisonNote}
-              icon={Package}
-              isLoading={isLoading}
-              dimmed={isStale}
-            />
-            <StatCard
-              tone="spend"
               title={t("adSpend")}
               value={money(current.adSpend)}
               change={change.adSpend}
               higherIsBetter={false}
-              description={comparisonNote}
               icon={Megaphone}
+              tone="spend"
+              isLoading={isLoading}
+              dimmed={isStale}
+            />
+            <StatCard
+              title={statusLabel("delivered")}
+              value={
+                current.delivered?.toLocaleString(locale, {
+                  numberingSystem: "latn",
+                }) ?? "—"
+              }
+              change={change.delivered}
+              icon={PackageCheck}
+              tone="spend"
+              isLoading={isLoading}
+              dimmed={isStale}
+            />
+            <StatCard
+              title={op("due")}
+              value={money(current.due)}
+              icon={Wallet}
+              tone="primary"
               isLoading={isLoading}
               dimmed={isStale}
             />
           </div>
-
-          <FinancialBreakdown
-            summary={summary}
-            isLoading={isLoading}
-            dimmed={isStale}
-          />
-        </>
+        </section>
       )}
 
       <SalesChart
@@ -201,6 +228,25 @@ export default function DashboardPage() {
         onRetry={() => void salesQuery.refetch()}
       />
 
+      <section className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+        <h2 className="me-auto font-bold">{op("priority")}</h2>
+        {(
+          [
+            ["/orders?view=pending", statusLabel("pending")],
+            ["/orders?view=due", op("collect")],
+            ["/inventory", op("stock")],
+          ] as const
+        ).map(([href, label]) => (
+          <Link
+            key={href}
+            href={href}
+            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-accent focus-visible:ring-2"
+          >
+            {label}
+            <ArrowUpRight className="size-4 rtl:-scale-x-100" />
+          </Link>
+        ))}
+      </section>
       <div
         className={cn(
           "grid gap-4",

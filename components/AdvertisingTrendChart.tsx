@@ -59,7 +59,7 @@ export default function AdvertisingTrendChart({
 
   return (
     <ChartContainer config={config} className="h-[320px] w-full aspect-auto">
-      <ComposedChart data={data} margin={{ top: 8, right: 12, left: 8, bottom: 4 }}>
+      <ComposedChart style={{direction:"ltr"}} data={data} margin={{ top: 8, right: 24, left: 8, bottom: 4 }}>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="date"

@@ -1,4 +1,33 @@
 {
+  "operations": {
+    "campaigns": "Campaigns",
+    "ads": "Ads",
+    "noCampaign": "No campaign",
+    "campaignFilter": "Filter by campaign name",
+    "backPage": "Previous page",
+    "matched": "All matching campaigns",
+    "delete": "Delete",
+    "confirm": "Delete this cancelled order?",
+    "recover": "It will leave lists and reports. It can be restored as cancelled using its ID.",
+    "deleted": "Order #{id} archived",
+    "actions": "Actions",
+    "working": "Saving…",
+    "failed": "Could not delete the order. Check its status and retry.",
+    "collect": "Collections",
+    "queue": "Orders & collections",
+    "priority": "Work queue",
+    "profit": "Net profit",
+    "loss": "Net loss",
+    "zero": "Break-even",
+    "sales": "Sales",
+    "trend": "Sales and net profit",
+    "operations": "Operations",
+    "analysis": "Analysis",
+    "stock": "Catalog & stock",
+    "due": "To collect",
+    "collected": "Collected",
+    "undone": "Collection reversed"
+  },
   "metadata": {
     "title": "Viora Beauty Dashboard",
     "description": "Sales, orders, profit, and inventory dashboard for Viora Beauty."
