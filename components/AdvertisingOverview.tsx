@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useReportRange } from "@/hooks/use-report-range";
-import { ReportRangeControls } from "@/components/ReportRangeControls";
+import { PeriodControl } from "@/components/PeriodControl";
 import { FilterSelect } from "@/components/FilterSelect";
 import { Pagination } from "@/components/ui/Pagination";
 import { useLocale, useTranslations } from "next-intl";
@@ -17,7 +17,7 @@ import {
 
 import StatCard, {
   ProfitCard,
-  headlineGrid,
+  metricStrip,
   profitClass,
 } from "@/components/StatCard";
 import { formatProfit } from "@/lib/format";
@@ -35,13 +35,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -132,6 +126,8 @@ function buildAdRows(
     const record = asRecord(entry);
     const ad = asRecord(record?.ad);
 
+    const campaign = record?.campaignName ?? ad?.campaignName;
+    if (typeof campaign === "string") row.campaignName = campaign;
     const adName = record?.adName ?? ad?.adName;
 
     if (typeof adName === "string") {
@@ -185,6 +181,7 @@ function costPerDeliveredOrder(row: AdRow): number | undefined {
 }
 
 export default function AdvertisingOverview() {
+  const ui = useTranslations("analysisUI");
   const op = useTranslations("operations");
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
@@ -334,19 +331,19 @@ export default function AdvertisingOverview() {
 
   const primaryMetrics = [
     {
-      label: ti("advertisingSpend"),
+      label: ui("spend"),
       icon: Megaphone,
       tone: "spend",
       value: money(summary?.advertisingSpend),
     },
     {
-      label: ti("deliveredInRange"),
+      label: ui("delivered"),
       icon: PackageCheck,
       tone: "neutral",
       value: count(summary?.deliveredOrders),
     },
     {
-      label: ti("spendPerDeliveredOrder"),
+      label: ui("cost"),
       icon: Receipt,
       tone: "spend",
       value: summaryCostPerDeliveredOrder,
@@ -383,27 +380,55 @@ export default function AdvertisingOverview() {
           {ti("lastSuccessfulSync", { date: syncedAt })}
         </p>
       )}
-      <ReportRangeControls range={range} showComparison={false} />
-      <div className="flex flex-wrap items-center gap-2">
-        {(["all", "active", "inactive"] as const).map((view) => (
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
+        <div className="flex items-center gap-2">
           <Button
-            key={view}
-            variant={status === view ? "default" : "outline"}
-            aria-pressed={status === view}
-            onClick={() => {
-              setStatus(view);
-              setPage(1);
-            }}
+            variant={!campaignsView ? "default" : "outline"}
+            aria-pressed={!campaignsView}
+            onClick={() => setCampaignsView(false)}
           >
-            {ti(
-              view === "all"
-                ? "all"
-                : view === "active"
-                  ? "activeAds"
-                  : "inactiveAds",
-            )}
+            {op("ads")}
           </Button>
-        ))}
+          <Button
+            variant={campaignsView ? "default" : "outline"}
+            aria-pressed={campaignsView}
+            disabled={!campaigns}
+            onClick={() => setCampaignsView(true)}
+          >
+            {op("campaigns")}
+          </Button>
+        </div>
+        <PeriodControl range={range} />
+        <FilterSelect<typeof status>
+          inline
+          label={ti("status")}
+          value={status}
+          options={[
+            { value: "all", label: ti("all") },
+            { value: "active", label: ti("activeAds") },
+            { value: "inactive", label: ti("inactiveAds") },
+          ]}
+          onChange={(v: typeof status) => {
+            setStatus(v);
+            setPage(1);
+          }}
+        />
+        {!campaignsView && (
+          <FilterSelect<SortKey>
+            label={ui("sort")}
+            inline
+            value={sortKey}
+            onChange={setSortKey}
+            options={[
+              { value: "netProfit", label: ti("sortByNetProfit") },
+              { value: "spend", label: ti("sortBySpend") },
+              {
+                value: "costPerDelivered",
+                label: ti("sortByCostPerDelivered"),
+              },
+            ]}
+          />
+        )}
         {campaignName && (
           <Button
             variant="outline"
@@ -416,7 +441,7 @@ export default function AdvertisingOverview() {
             <span className="truncate">{campaignName}</span> ×
           </Button>
         )}
-        <label className="relative w-full sm:ms-auto sm:max-w-xs">
+        <label className="relative w-full sm:ms-auto sm:w-auto sm:min-w-52 sm:flex-1">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={searchText}
@@ -432,12 +457,9 @@ export default function AdvertisingOverview() {
           <p className="py-6 text-center text-sm text-muted-foreground">
             {ti("chooseCustomDates")}
           </p>
-        ) : performanceQuery.isError && !performanceQuery.data ? (
-          <ErrorState
-            description={te("fetchInsights")}
-            onRetry={() => void performanceQuery.refetch()}
-          />
-        ) : performanceQuery.isPending || !performanceQuery.data ? (
+        ) : performanceQuery.isError &&
+          !performanceQuery.data ? null : performanceQuery.isPending ||
+          !performanceQuery.data ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 3 }, (_, index) => (
               <div
@@ -448,41 +470,28 @@ export default function AdvertisingOverview() {
           </div>
         ) : (
           <section aria-labelledby="ads-headline-metrics">
-            <h2 id="ads-headline-metrics" className="sr-only">
-              {ti("headlineMetrics")}
+            <h2
+              id="ads-headline-metrics"
+              className="mb-2 text-sm font-semibold"
+            >
+              {ui("matched")}
             </h2>
 
-            <div className={headlineGrid}>
+            <div className={metricStrip}>
               <ProfitCard
+                compact
                 lead
-                label={ti("adProfit")}
+                label={ui("profit")}
                 amount={metricNumber(summary?.netProfitAfterAdvertising)}
               />
               {primaryMetrics.map((metric) => (
-                <StatCard key={metric.label} {...metric} />
+                <StatCard compact key={metric.label} {...metric} />
               ))}
             </div>
           </section>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <Button
-          variant={!campaignsView ? "default" : "outline"}
-          aria-pressed={!campaignsView}
-          onClick={() => setCampaignsView(false)}
-        >
-          {op("ads")}
-        </Button>
-        <Button
-          variant={campaignsView ? "default" : "outline"}
-          aria-pressed={campaignsView}
-          disabled={!campaigns}
-          onClick={() => setCampaignsView(true)}
-        >
-          {op("campaigns")}
-        </Button>
-      </div>
       {campaignsView && campaigns ? (
         <Card>
           <CardHeader>
@@ -519,25 +528,21 @@ export default function AdvertisingOverview() {
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-xs lg:grid-cols-4">
                     <div>
-                      <dt className="text-muted-foreground">
-                        {ti("advertisingSpend")}
-                      </dt>
+                      <dt className="text-muted-foreground">{ui("spend")}</dt>
                       <dd className="mt-1 text-sm font-semibold">
                         {money(group.advertisingSpend)}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">
-                        {ti("deliveredInRange")}
+                        {ui("delivered")}
                       </dt>
                       <dd className="mt-1 text-sm font-semibold">
                         {count(group.deliveredOrders)}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-muted-foreground">
-                        {ti("spendPerDeliveredOrder")}
-                      </dt>
+                      <dt className="text-muted-foreground">{ui("cost")}</dt>
                       <dd className="mt-1 text-sm font-semibold">
                         {money(group.costPerDeliveredOrder)}
                       </dd>
@@ -567,30 +572,6 @@ export default function AdvertisingOverview() {
         </Card>
       ) : (
         <Card className="shadow-none">
-          <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="space-y-1">
-              <CardTitle className="text-base font-semibold">
-                {ti("adsPerformanceTable")}
-              </CardTitle>
-
-              <CardDescription>{ti("adsTableDescription")}</CardDescription>
-            </div>
-
-            <FilterSelect<SortKey>
-              label={ti("sortAds")}
-              value={sortKey}
-              onChange={setSortKey}
-              options={[
-                { value: "netProfit", label: ti("sortByNetProfit") },
-                { value: "spend", label: ti("sortBySpend") },
-                {
-                  value: "costPerDelivered",
-                  label: ti("sortByCostPerDelivered"),
-                },
-              ]}
-            />
-          </CardHeader>
-
           <CardContent className="space-y-4">
             {adsQuery.isError ? (
               <ErrorState
@@ -630,15 +611,15 @@ export default function AdvertisingOverview() {
                 )}
 
                 <div className="hidden overflow-x-auto md:block">
-                  <Table>
+                  <Table className="table-fixed tabular-nums [&_th]:whitespace-normal [&_th]:py-3 [&_th:not(:first-child)]:text-end [&_td:not(:first-child)]:text-end [&_td]:py-4">
                     <TableHeader>
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead>{ti("adRecord")}</TableHead>
-                        <TableHead>{ti("advertisingSpend")}</TableHead>
+                      <TableRow className="hover:bg-text-sidebar-accent-foreground">
+                        <TableHead className="w-[35%]">{ui("ads")}</TableHead>
+                        <TableHead>{ui("spend")}</TableHead>
                         <TableHead>{ti("linkedOrders")}</TableHead>
-                        <TableHead>{ti("deliveredInRange")}</TableHead>
-                        <TableHead>{ti("spendPerDeliveredOrder")}</TableHead>
-                        <TableHead>{ti("adProfit")}</TableHead>
+                        <TableHead>{ui("delivered")}</TableHead>
+                        <TableHead>{ui("cost")}</TableHead>
+                        <TableHead>{ui("profit")}</TableHead>
                       </TableRow>
                     </TableHeader>
 
@@ -656,14 +637,14 @@ export default function AdvertisingOverview() {
                             <TableCell>
                               <Link
                                 href={`/advertising/${row.id}`}
-                                className="block max-w-52 truncate font-medium text-primary hover:underline"
+                                className="block whitespace-normal wrap-anywhere font-semibold text-primary hover:underline"
                               >
                                 {row.adName ||
                                   row.externalAdId ||
                                   ti("adRecord")}
                               </Link>
 
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-xs text-muted-foreground whitespace-normal wrap-anywhere">
                                 {row.campaignName ||
                                   ti("adDetailsTitle", {
                                     id: formatNumber(row.id, locale),
@@ -696,15 +677,15 @@ export default function AdvertisingOverview() {
                 </div>
 
                 {/* Mobile layout */}
-                <div className="space-y-3 md:hidden">
+                <div className="space-y-2 md:hidden">
                   {visibleRows.map((row) => {
                     const netProfit = metricNumber(
                       readMetric(row.performance, "netProfitAfterAdvertising"),
                     );
 
                     return (
-                      <Card key={row.id} className="shadow-none">
-                        <CardContent className="space-y-3 p-4">
+                      <Card key={row.id} className="py-0">
+                        <CardContent className="space-y-3 p-3">
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <Link
@@ -716,7 +697,7 @@ export default function AdvertisingOverview() {
                                   ti("adRecord")}
                               </Link>
 
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-xs text-muted-foreground whitespace-normal wrap-anywhere">
                                 {row.campaignName ||
                                   ti("adDetailsTitle", {
                                     id: formatNumber(row.id, locale),
@@ -731,10 +712,10 @@ export default function AdvertisingOverview() {
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-3 border-t pt-3 text-sm">
+                          <div className="grid grid-cols-2 gap-2 border-t pt-3 text-sm">
                             <div>
                               <p className="text-xs text-muted-foreground">
-                                {ti("advertisingSpend")}
+                                {ui("spend")}
                               </p>
 
                               <p className="mt-1 font-medium tabular-nums">
@@ -754,7 +735,7 @@ export default function AdvertisingOverview() {
 
                             <div>
                               <p className="text-xs text-muted-foreground">
-                                {ti("deliveredInRange")}
+                                {ui("delivered")}
                               </p>
 
                               <p className="mt-1 font-medium tabular-nums">
@@ -767,7 +748,7 @@ export default function AdvertisingOverview() {
 
                             <div>
                               <p className="text-xs text-muted-foreground">
-                                {ti("spendPerDeliveredOrder")}
+                                {ui("cost")}
                               </p>
 
                               <p className="mt-1 font-medium tabular-nums">
@@ -802,10 +783,8 @@ export default function AdvertisingOverview() {
       <Card className="shadow-none">
         <CardHeader className="space-y-1">
           <CardTitle className="text-base font-semibold">
-            {ti("dailyPerformance")}
+            {ui("store")}
           </CardTitle>
-
-          <CardDescription>{ti("dailyAdvertisingDescription")}</CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-4">

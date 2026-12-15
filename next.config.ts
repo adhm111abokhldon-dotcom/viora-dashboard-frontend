@@ -5,8 +5,9 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin();
 
 const nextConfig: NextConfig = {
+  turbopack: { root: __dirname },
   images: {
-    domains: ["res.cloudinary.com"],
+    remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com", port: "", pathname: "/**" }],
   },
 };
 

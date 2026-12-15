@@ -6,13 +6,6 @@ import { Line, LineChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import ErrorState from "@/components/ErrorState";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
@@ -78,85 +71,113 @@ export function SalesChart({
   } satisfies ChartConfig;
 
   return (
-    <Card
-      className={cn("transition-colors", dimmed && "bg-muted")}
+    <div
+      aria-label={op("trend")}
+      className={cn("px-2 pb-2 sm:px-4", dimmed && "bg-muted")}
     >
-      <CardHeader className="border-b">
-        <CardTitle className="text-lg font-semibold">{op("trend")}</CardTitle>
-        <CardDescription className="flex gap-4 font-semibold">
-          <span className="text-series-revenue">● {op("sales")}</span>
-          <span className="text-series-profit">● {op("profit")}</span>
-        </CardDescription>
-      </CardHeader>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-3 text-xs font-medium lg:border-t">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-1 w-4 rounded-full bg-series-revenue" />
+          {t("chartSales")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-1 w-4 rounded-full bg-series-profit" />
+          {op("profit")}
+        </span>
+      </div>
+      {isPending ? (
+        <div className="h-48 sm:h-60 animate-pulse rounded-md bg-muted" />
+      ) : isError ? (
+        <ErrorState description={te("fetchDashboard")} onRetry={onRetry} />
+      ) : chartData.length === 0 ? (
+        <div className="flex h-48 items-center justify-center text-center text-sm text-muted-foreground">
+          {t("noSales")}
+        </div>
+      ) : (
+        <ChartContainer config={chartConfig} className="h-48 sm:h-60 w-full">
+          <LineChart
+            data={chartData}
+            margin={{ top: 8, left: isRtl ? 12 : 0, right: isRtl ? 0 : 12 }}
+            style={{ direction: "ltr" }}
+          >
+            <CartesianGrid vertical={false} stroke="var(--border)" />
 
-      <CardContent className="px-3 pb-2 sm:px-6">
-        {isPending ? (
-          <div className="h-72 animate-pulse rounded-md bg-muted" />
-        ) : isError ? (
-          <ErrorState description={te("fetchDashboard")} onRetry={onRetry} />
-        ) : chartData.length === 0 ? (
-          <div className="flex h-48 items-center justify-center text-center text-sm text-muted-foreground">
-            {t("noSales")}
-          </div>
-        ) : (
-          <ChartContainer config={chartConfig} className="h-72 w-full">
-            <LineChart data={chartData} margin={{ left: 16, right: 16 }} style={{direction:"ltr"}}>
-              <CartesianGrid vertical={false} stroke="var(--border)" />
+            <XAxis
+              dataKey="date"
+              reversed={isRtl}
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: "var(--muted-foreground)" }}
+              tickMargin={8}
+              minTickGap={24}
+              tickFormatter={(value: string) =>
+                tickFormat.format(parseDateKey(value))
+              }
+            />
 
-              <XAxis
-                dataKey="date"
-                reversed={isRtl}
-                axisLine={false}
-                tickLine={false}
-                tickMargin={8}
-                minTickGap={24}
-                tickFormatter={(value: string) =>
-                  tickFormat.format(parseDateKey(value))
-                }
-              />
+            <YAxis
+              orientation={isRtl ? "right" : "left"}
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: "var(--muted-foreground)" }}
+              width={50}
+              tickFormatter={(value: number) =>
+                formatCurrency(value, locale, {
+                  notation: "compact",
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 1,
+                })
+              }
+            />
 
-              <YAxis
-                orientation={isRtl ? "right" : "left"}
-                axisLine={false}
-                tickLine={false}
-                width={64}
-                tickFormatter={(value: number) =>
-                  formatCurrency(value, locale, {
-                    notation: "compact",
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 1,
-                  })
-                }
-              />
+            <ChartTooltip
+              content={
+                <ChartTooltipContent
+                  labelFormatter={(value) =>
+                    fullFormat.format(parseDateKey(String(value)))
+                  }
+                  formatter={(value, name) => (
+                    <span
+                      className={cn(
+                        "font-semibold tabular-nums",
+                        name === "profit"
+                          ? "text-series-profit"
+                          : "text-series-revenue",
+                      )}
+                    >
+                      {name === "profit" ? op("profit") : op("sales")}{" "}
+                      {formatCurrency(Number(value), locale)}
+                    </span>
+                  )}
+                />
+              }
+            />
 
-              <ChartTooltip
-                content={
-                  <ChartTooltipContent
-                    labelFormatter={(value) =>
-                      fullFormat.format(parseDateKey(String(value)))
-                    }
-                    formatter={(value, name) => (
-                      <span className={cn("font-semibold tabular-nums",name === "profit" ? "text-series-profit" : "text-series-revenue")}>
-                        {name === "profit" ? op("profit") : op("sales")}{" "}
-                        {formatCurrency(Number(value), locale)}
-                      </span>
-                    )}
-                  />
-                }
-              />
-
-              <Line
-                type="linear"
-                dataKey="sales"
-                stroke="var(--color-sales)"
-                dot={{ r: 3, fill: "var(--color-sales)" }}
-                strokeWidth={3}
-              />
-              <Line type="linear" dataKey="profit" stroke="var(--color-profit)" dot={{r: 3, fill: "var(--color-profit)"}} strokeWidth={3} />
-            </LineChart>
-          </ChartContainer>
-        )}
-      </CardContent>
-    </Card>
+            <Line
+              type="linear"
+              dataKey="sales"
+              stroke="var(--color-sales)"
+              dot={
+                chartData.length > 15
+                  ? false
+                  : { r: 3, fill: "var(--color-sales)" }
+              }
+              strokeWidth={3}
+            />
+            <Line
+              type="linear"
+              dataKey="profit"
+              stroke="var(--color-profit)"
+              dot={
+                chartData.length > 15
+                  ? false
+                  : { r: 3, fill: "var(--color-profit)" }
+              }
+              strokeWidth={3}
+            />
+          </LineChart>
+        </ChartContainer>
+      )}
+    </div>
   );
 }

@@ -58,6 +58,8 @@
   /* KPI tiles use white glyphs. Text uses the separate semantic palette. */
   --color-tile-revenue: var(--tile-revenue);
   --color-tile-spend: var(--tile-spend);
+  --color-profit-gain: var(--profit-gain);
+  --color-profit-loss: var(--profit-loss);
   --color-tile-profit: var(--tile-profit);
   --color-tile-loss: var(--tile-loss);
   --color-tile-warning: var(--tile-warning);
@@ -141,6 +143,8 @@ html[lang="ar"] {
 :root {
   --tile-revenue: #2563eb;
   --tile-spend: #475569;
+  --profit-gain: #008443;
+  --profit-loss: #d51d35;
   --tile-profit: #078345;
   --tile-loss: #d32a38;
   --tile-warning: #a85a05;
@@ -215,20 +219,19 @@ html[lang="ar"] {
    02 — DARK
    Neutral charcoal + blue
    ========================================================= */
-
 .dark {
   --tile-revenue: #2464dc;
   --tile-spend: #566780;
-  --tile-profit: #078249;
-  --tile-loss: #d32f42;
+  --tile-profit: #006636;
+  --tile-loss: #b10317;
   --tile-warning: #aa5905;
-  --background: #101113;
-  --foreground: #f8fafc;
 
+  --background: #0f1115;
+  --foreground: #f8fafc;
   --card: #181b21;
   --card-foreground: #f8fafc;
 
-  --surface: var(--card);
+  --surface: #181b21;
   --surface-raised: #20242b;
   --surface-subtle: #14171c;
 
@@ -236,36 +239,36 @@ html[lang="ar"] {
   --text-muted: #a7b0bd;
   --text-subtle: #7f8997;
 
-  --popover: var(--card);
+  --popover: #1c2027;
   --popover-foreground: #f8fafc;
 
   --primary: #60a5fa;
   --primary-foreground: #0f172a;
+  --primary-hover: #88bcff;
 
-  --secondary: var(--muted);
+  --secondary: #272c34;
   --secondary-foreground: #f1f5f9;
 
-  --muted: #26292e;
-  --muted-foreground: #bbc0c8;
+  --muted: #20242b;
+  --muted-foreground: #a7b0bd;
 
-  --accent: #303338;
-  --accent-foreground: var(--foreground);
+  --accent: #263653;
+  --accent-foreground: #bfdbfe;
 
-  --success: #70dc99;
+  --success: #22c55e;
   --success-foreground: #052e16;
-
-  --warning: #ffca6b;
-  --warning-foreground: #451a03;
-
-  --destructive: #ff868b;
-  --destructive-foreground: #31090d;
-
   --success-muted: #183729;
+
+  --warning: #f59e0b;
+  --warning-foreground: #451a03;
   --warning-muted: #42331c;
+
+  --destructive: #ef4444;
+  --destructive-foreground: #fff;
   --destructive-muted: #452529;
-  --primary-hover: #88bcff;
-  --border: #40444a;
-  --input: #575d65;
+
+  --border: #303640;
+  --input: #39414c;
   --ring: #60a5fa;
 
   --chart-1: #60a5fa;
@@ -278,406 +281,188 @@ html[lang="ar"] {
   --sidebar-foreground: #f8fafc;
   --sidebar-primary: #60a5fa;
   --sidebar-primary-foreground: #0f172a;
-  --sidebar-accent: var(--muted);
+  --sidebar-accent: #1c2027;
   --sidebar-accent-foreground: #e2e8f0;
-  --sidebar-border: var(--border);
+  --sidebar-border: #252a32;
   --sidebar-ring: #60a5fa;
 
   --radius: 0.625rem;
 }
-
 /* =========================================================
    03 — VIORA
    Wine / rose brand theme
    ========================================================= */
-
 .viora {
-  --background: #24151d;
-  --foreground: #faf5f7;
-
-  --card: #321d28;
-  --card-foreground: #faf5f7;
-
-  --surface: #321d28;
-  --surface-raised: #412432;
-  --surface-subtle: #2a1922;
-
-  --text: #faf5f7;
-  --text-muted: #d2bfc8;
-  --text-subtle: #a88e9a;
-
-  --popover: #38202c;
-  --popover-foreground: #faf5f7;
-
-  --primary: #e45b87;
-  --primary-foreground: #ffffff;
-
-  --secondary: #4a2938;
-  --secondary-foreground: #fce7f3;
-
-  --muted: #3c2430;
-  --muted-foreground: #d2bfc8;
-
-  --accent: #593044;
-  --accent-foreground: #fbcfe8;
-
-  --success: #4ade80;
-  --success-foreground: #052e16;
-
-  --warning: #fbbf24;
-  --warning-foreground: #451a03;
-
-  --destructive: #f05252;
-  --destructive-foreground: #ffffff;
-
-  --border: #573341;
-  --input: #674052;
-  --ring: #e45b87;
-
-  --chart-1: #e45b87;
-  --chart-2: #4ade80;
-  --chart-3: #fbbf24;
-  --chart-4: #a78bfa;
-  --chart-5: #fb923c;
-
-  --sidebar: #1d1118;
-  --sidebar-foreground: #faf5f7;
-  --sidebar-primary: #e45b87;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #321d28;
-  --sidebar-accent-foreground: #fce7f3;
-  --sidebar-border: #402430;
-  --sidebar-ring: #e45b87;
-
-  --radius: 0.625rem;
+  --theme-bg: #181017;
+  --theme-panel: #251922;
+  --theme-raised: #30212c;
+  --theme-subtle: #1e151c;
+  --theme-sidebar: #140d13;
+  --theme-border: #483441;
+  --theme-input: #6d5062;
+  --theme-text: #fbf3f7;
+  --theme-muted: #cdb8c4;
+  --theme-subtext: #a994a1;
+  --theme-primary: #f284ad;
+  --theme-primary-hover: #ffa5c8;
+  --theme-on-primary: #2b1020;
+  --theme-selection: #46283a;
 }
-
-/* =========================================================
-   04 — NORD
-   Based on Nord Polar Night / Snow Storm / Frost / Aurora
-   ========================================================= */
 
 .nord {
-  --background: #2e3440;
-  --foreground: #eceff4;
-
-  --card: #3b4252;
-  --card-foreground: #eceff4;
-
-  --surface: #3b4252;
-  --surface-raised: #434c5e;
-  --surface-subtle: #2e3440;
-
-  --text: #eceff4;
-  --text-muted: #d8dee9;
-  --text-subtle: #aeb8c7;
-
-  --popover: #434c5e;
-  --popover-foreground: #eceff4;
-
-  --primary: #88c0d0;
-  --primary-foreground: #2e3440;
-
-  --secondary: #434c5e;
-  --secondary-foreground: #eceff4;
-
-  --muted: #3b4252;
-  --muted-foreground: #d8dee9;
-
-  --accent: #5e81ac;
-  --accent-foreground: #eceff4;
-
-  --success: #a3be8c;
-  --success-foreground: #2e3440;
-
-  --warning: #ebcb8b;
-  --warning-foreground: #2e3440;
-
-  --destructive: #bf616a;
-  --destructive-foreground: #eceff4;
-
-  --border: #4c566a;
-  --input: #4c566a;
-  --ring: #88c0d0;
-
-  --chart-1: #88c0d0;
-  --chart-2: #a3be8c;
-  --chart-3: #ebcb8b;
-  --chart-4: #b48ead;
-  --chart-5: #d08770;
-
-  --sidebar: #2b303b;
-  --sidebar-foreground: #eceff4;
-  --sidebar-primary: #88c0d0;
-  --sidebar-primary-foreground: #2e3440;
-  --sidebar-accent: #3b4252;
-  --sidebar-accent-foreground: #d8dee9;
-  --sidebar-border: #434c5e;
-  --sidebar-ring: #88c0d0;
-
-  --radius: 0.625rem;
+  --theme-bg: #1d2630;
+  --theme-panel: #273340;
+  --theme-raised: #314050;
+  --theme-subtle: #222d38;
+  --theme-sidebar: #18212a;
+  --theme-border: #405163;
+  --theme-input: #62788e;
+  --theme-text: #eff5fa;
+  --theme-muted: #bfcedc;
+  --theme-subtext: #a1b1c1;
+  --theme-primary: #8bd0e0;
+  --theme-primary-hover: #a5e5f1;
+  --theme-on-primary: #122730;
+  --theme-selection: #304a59;
 }
-
-/* =========================================================
-   05 — DRACULA
-   Based on Dracula Classic
-   ========================================================= */
 
 .dracula {
-  --background: #282a36;
-  --foreground: #f8f8f2;
-
-  --card: #343746;
-  --card-foreground: #f8f8f2;
-
-  --surface: #343746;
-  --surface-raised: #424450;
-  --surface-subtle: #21222c;
-
-  --text: #f8f8f2;
-  --text-muted: #bdc0d0;
-  --text-subtle: #8f93a8;
-
-  --popover: #343746;
-  --popover-foreground: #f8f8f2;
-
-  --primary: #bd93f9;
-  --primary-foreground: #282a36;
-
-  --secondary: #44475a;
-  --secondary-foreground: #f8f8f2;
-
-  --muted: #343746;
-  --muted-foreground: #bdc0d0;
-
-  --accent: #44475a;
-  --accent-foreground: #f8f8f2;
-
-  --success: #50fa7b;
-  --success-foreground: #282a36;
-
-  --warning: #ffb86c;
-  --warning-foreground: #282a36;
-
-  --destructive: #ff5555;
-  --destructive-foreground: #ffffff;
-
-  --border: #44475a;
-  --input: #6272a4;
-  --ring: #bd93f9;
-
-  --chart-1: #bd93f9;
-  --chart-2: #50fa7b;
-  --chart-3: #f1fa8c;
-  --chart-4: #8be9fd;
-  --chart-5: #ff79c6;
-
-  --sidebar: #21222c;
-  --sidebar-foreground: #f8f8f2;
-  --sidebar-primary: #bd93f9;
-  --sidebar-primary-foreground: #282a36;
-  --sidebar-accent: #343746;
-  --sidebar-accent-foreground: #f8f8f2;
-  --sidebar-border: #44475a;
-  --sidebar-ring: #bd93f9;
-
-  --radius: 0.625rem;
+  --theme-bg: #201b2b;
+  --theme-panel: #2a2438;
+  --theme-raised: #352d46;
+  --theme-subtle: #251f30;
+  --theme-sidebar: #1a1624;
+  --theme-border: #493d5e;
+  --theme-input: #72608b;
+  --theme-text: #f7f2ff;
+  --theme-muted: #cec2df;
+  --theme-subtext: #ac9fc0;
+  --theme-primary: #c4a0ff;
+  --theme-primary-hover: #dac0ff;
+  --theme-on-primary: #231334;
+  --theme-selection: #453454;
 }
-
-/* =========================================================
-   06 — TOKYO NIGHT
-   Based on Tokyo Night Storm / UI palette
-   ========================================================= */
 
 .tokyo-night {
-  --background: #1f2335;
-  --foreground: #c0caf5;
-
-  --card: #24283b;
-  --card-foreground: #c0caf5;
-
-  --surface: #24283b;
-  --surface-raised: #292e42;
-  --surface-subtle: #1b1e2e;
-
-  --text: #c0caf5;
-  --text-muted: #a9b1d6;
-  --text-subtle: #8089b3;
-
-  --popover: #1f2335;
-  --popover-foreground: #c0caf5;
-
-  --primary: #7aa2f7;
-  --primary-foreground: #16161e;
-
-  --secondary: #292e42;
-  --secondary-foreground: #c0caf5;
-
-  --muted: #1f2335;
-  --muted-foreground: #a9b1d6;
-
-  --accent: #3d59a1;
-  --accent-foreground: #c0caf5;
-
-  --success: #73daca;
-  --success-foreground: #132a2b;
-
-  --warning: #e0af68;
-  --warning-foreground: #2d2518;
-
-  --destructive: #f7768e;
-  --destructive-foreground: #24131a;
-
-  --border: #2e344f;
-  --input: #3b4261;
-  --ring: #7aa2f7;
-
-  --chart-1: #7aa2f7;
-  --chart-2: #73daca;
-  --chart-3: #e0af68;
-  --chart-4: #bb9af7;
-  --chart-5: #f7768e;
-
-  --sidebar: #1f2335;
-  --sidebar-foreground: #a9b1d6;
-  --sidebar-primary: #7aa2f7;
-  --sidebar-primary-foreground: #16161e;
-  --sidebar-accent: #292e42;
-  --sidebar-accent-foreground: #c0caf5;
-  --sidebar-border: #1b1e2e;
-  --sidebar-ring: #7aa2f7;
-
-  --radius: 0.625rem;
+  --theme-bg: #141b2c;
+  --theme-panel: #1e283c;
+  --theme-raised: #293650;
+  --theme-subtle: #192235;
+  --theme-sidebar: #101625;
+  --theme-border: #364764;
+  --theme-input: #576e95;
+  --theme-text: #f0f4ff;
+  --theme-muted: #bfcbe5;
+  --theme-subtext: #9daed0;
+  --theme-primary: #83adff;
+  --theme-primary-hover: #a8c7ff;
+  --theme-on-primary: #111f39;
+  --theme-selection: #2a4069;
 }
-
-/* =========================================================
-   07 — CATPPUCCIN
-   Based on Catppuccin Mocha
-   ========================================================= */
 
 .catppuccin {
-  --background: #1e1e2e;
-  --foreground: #cdd6f4;
-
-  --card: #313244;
-  --card-foreground: #cdd6f4;
-
-  --surface: #313244;
-  --surface-raised: #45475a;
-  --surface-subtle: #181825;
-
-  --text: #cdd6f4;
-  --text-muted: #a6adc8;
-  --text-subtle: #7f849c;
-
-  --popover: #313244;
-  --popover-foreground: #cdd6f4;
-
-  --primary: #cba6f7;
-  --primary-foreground: #1e1e2e;
-
-  --secondary: #45475a;
-  --secondary-foreground: #cdd6f4;
-
-  --muted: #313244;
-  --muted-foreground: #a6adc8;
-
-  --accent: #585b70;
-  --accent-foreground: #cdd6f4;
-
-  --success: #a6e3a1;
-  --success-foreground: #1e1e2e;
-
-  --warning: #f9e2af;
-  --warning-foreground: #1e1e2e;
-
-  --destructive: #f38ba8;
-  --destructive-foreground: #1e1e2e;
-
-  --border: #45475a;
-  --input: #585b70;
-  --ring: #cba6f7;
-
-  --chart-1: #cba6f7;
-  --chart-2: #a6e3a1;
-  --chart-3: #f9e2af;
-  --chart-4: #89b4fa;
-  --chart-5: #f38ba8;
-
-  --sidebar: #181825;
-  --sidebar-foreground: #cdd6f4;
-  --sidebar-primary: #cba6f7;
-  --sidebar-primary-foreground: #1e1e2e;
-  --sidebar-accent: #313244;
-  --sidebar-accent-foreground: #cdd6f4;
-  --sidebar-border: #313244;
-  --sidebar-ring: #cba6f7;
-
-  --radius: 0.625rem;
+  --theme-bg: #251d1c;
+  --theme-panel: #322725;
+  --theme-raised: #40312e;
+  --theme-subtle: #2b2220;
+  --theme-sidebar: #1e1716;
+  --theme-border: #543e39;
+  --theme-input: #7d5d53;
+  --theme-text: #fff5ed;
+  --theme-muted: #dbc3b7;
+  --theme-subtext: #bc9f92;
+  --theme-primary: #f5b58d;
+  --theme-primary-hover: #ffd0b0;
+  --theme-on-primary: #321b12;
+  --theme-selection: #50352b;
 }
 
-/* =========================================================
-   08 — ONE DARK
-   Based on Atom One Dark / One Dark Pro
-   ========================================================= */
-
 .one-dark {
-  --background: #282c34;
-  --foreground: #abb2bf;
+  --theme-bg: #151719;
+  --theme-panel: #202327;
+  --theme-raised: #2b2f34;
+  --theme-subtle: #1a1d20;
+  --theme-sidebar: #111315;
+  --theme-border: #3b4149;
+  --theme-input: #5b6673;
+  --theme-text: #f4f6f8;
+  --theme-muted: #c0c8d1;
+  --theme-subtext: #9ca8b5;
+  --theme-primary: #7cbbff;
+  --theme-primary-hover: #a6d1ff;
+  --theme-on-primary: #132538;
+  --theme-selection: #2c4158;
+}
 
-  --card: #21252b;
-  --card-foreground: #abb2bf;
+.viora,
+.nord,
+.dracula,
+.tokyo-night,
+.catppuccin,
+.one-dark {
+  --background: var(--theme-bg);
+  --foreground: var(--theme-text);
 
-  --surface: #21252b;
-  --surface-raised: #2c313a;
-  --surface-subtle: #1e2127;
+  --card: var(--theme-panel);
+  --card-foreground: var(--theme-text);
+  --surface: var(--theme-panel);
+  --surface-raised: var(--theme-raised);
+  --surface-subtle: var(--theme-subtle);
 
-  --text: #abb2bf;
-  --text-muted: #7f848e;
-  --text-subtle: #5c6370;
+  --text: var(--theme-text);
+  --text-muted: var(--theme-muted);
+  --text-subtle: var(--theme-subtext);
 
-  --popover: #21252b;
-  --popover-foreground: #abb2bf;
+  --popover: var(--theme-raised);
+  --popover-foreground: var(--theme-text);
 
-  --primary: #61afef;
-  --primary-foreground: #282c34;
+  --primary: var(--theme-primary);
+  --primary-hover: var(--theme-primary-hover);
+  --primary-foreground: var(--theme-on-primary);
 
-  --secondary: #2c313a;
-  --secondary-foreground: #abb2bf;
+  --secondary: var(--theme-raised);
+  --secondary-foreground: var(--theme-text);
+  --muted: var(--theme-raised);
+  --muted-foreground: var(--theme-muted);
+  --accent: var(--theme-selection);
+  --accent-foreground: var(--theme-text);
 
-  --muted: #21252b;
-  --muted-foreground: #7f848e;
+  --success: #43db89;
+  --success-foreground: #072619;
+  --success-muted: #17392b;
 
-  --accent: #3a404b;
-  --accent-foreground: #abb2bf;
+  --warning: #f9c557;
+  --warning-foreground: #312103;
+  --warning-muted: #3e3119;
 
-  --success: #98c379;
-  --success-foreground: #282c34;
+  --destructive: #ff7581;
+  --destructive-foreground: #360d14;
+  --destructive-muted: #47262c;
 
-  --warning: #e5c07b;
-  --warning-foreground: #282c34;
+  --tile-revenue: #1d4ed8;
+  --tile-spend: #435067;
+  --tile-profit: #006b3c;
+  --tile-loss: #b91c32;
+  --tile-warning: #9a4c00;
 
-  --destructive: #e06c75;
-  --destructive-foreground: #282c34;
+  --border: var(--theme-border);
+  --input: var(--theme-input);
+  --ring: var(--theme-primary);
 
-  --border: #3e4451;
-  --input: #4b5263;
-  --ring: #61afef;
+  --chart-1: #68a5ff;
+  --chart-2: #43db89;
+  --chart-3: #f9c557;
+  --chart-4: #b69aff;
+  --chart-5: #ff7581;
 
-  --chart-1: #61afef;
-  --chart-2: #98c379;
-  --chart-3: #e5c07b;
-  --chart-4: #c678dd;
-  --chart-5: #e06c75;
-
-  --sidebar: #21252b;
-  --sidebar-foreground: #abb2bf;
-  --sidebar-primary: #61afef;
-  --sidebar-primary-foreground: #282c34;
-  --sidebar-accent: #2c313a;
-  --sidebar-accent-foreground: #abb2bf;
-  --sidebar-border: #181a1f;
-  --sidebar-ring: #61afef;
+  --sidebar: var(--theme-sidebar);
+  --sidebar-foreground: var(--theme-text);
+  --sidebar-primary: var(--theme-primary);
+  --sidebar-primary-foreground: var(--theme-on-primary);
+  --sidebar-accent: var(--theme-selection);
+  --sidebar-accent-foreground: var(--theme-text);
+  --sidebar-border: var(--theme-border);
+  --sidebar-ring: var(--theme-primary);
 
   --radius: 0.625rem;
 }
@@ -809,6 +594,8 @@ html[lang="ar"] {
    ========================================================= */
 
 :is(.dark, .viora, .nord, .dracula, .tokyo-night, .catppuccin, .one-dark) {
+  --profit-gain: #42e492;
+  --profit-loss: #ff7181;
   --series-revenue: #79b4ff;
   --series-spend: #a4b2c6;
   --series-profit: #c29aff;

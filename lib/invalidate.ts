@@ -9,7 +9,7 @@ function refresh(client: QueryClient, keys: readonly QueryKey[]) {
 export function invalidateOrder(
   client: QueryClient,
   ...[change, id]: [change: "create"] | [
-    change: "edit" | "editStock" | "deliver" | "cancel" | "collection" | "delete",
+    change: "edit" | "editStock" | "deliver" | "cancel" | "collection" | "delete" | "restore",
     id: number,
   ]
 ) {

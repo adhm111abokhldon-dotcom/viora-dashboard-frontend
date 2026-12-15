@@ -319,6 +319,7 @@ export default function DashboardLayout({
   const t = useTranslations("breadcrumbs");
 
   const breadcrumbs = getBreadcrumbs(pathname, t);
+  const orderDetail = breadcrumbs.at(-1)?.key === "order-detail";
 
   return (
     <AuthGuard>
@@ -340,9 +341,9 @@ export default function DashboardLayout({
                     return (
                       <div
                         key={item.key}
-                        className="flex min-w-0 items-center gap-2"
+                        className={orderDetail && index === 0 ? "hidden sm:flex" : "flex min-w-0 items-center gap-2"}
                       >
-                        {index > 0 && <BreadcrumbSeparator />}
+                        {index > 0 && <BreadcrumbSeparator className={orderDetail && index === 1 ? "max-sm:hidden" : undefined} />}
 
                         <BreadcrumbItem className="min-w-0">
                           {isLast ? (

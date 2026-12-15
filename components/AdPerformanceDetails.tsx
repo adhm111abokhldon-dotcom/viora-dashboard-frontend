@@ -10,20 +10,14 @@ import AdvertisingTrendChart, {
   type AdvertisingTrendPoint,
 } from "@/components/AdvertisingTrendChart";
 import ErrorState from "@/components/ErrorState";
-import PageHeader from "@/components/PageHeader";
+
 import ReportDataTable from "@/components/ReportDataTable";
-import StatCard, { ProfitCard } from "@/components/StatCard";
+import StatCard, { ProfitCard, metricStrip } from "@/components/StatCard";
 import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { useReportRange } from "@/hooks/use-report-range";
-import { ReportRangeControls } from "@/components/ReportRangeControls";
+import { PeriodControl } from "@/components/PeriodControl";
 import { Pagination } from "@/components/ui/Pagination";
 import {
   Table,
@@ -168,6 +162,7 @@ function paginationInfo(
 export default function AdPerformanceDetails() {
   const { id: idParam } = useParams<{ id: string }>();
   const id = Number(idParam);
+  const ui = useTranslations("analysisUI");
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
   const locale = useLocale() as AppLocale;
@@ -222,226 +217,214 @@ export default function AdPerformanceDetails() {
 
   return (
     <div className="mx-auto w-full max-w-400 space-y-4">
-      <PageHeader
-        title={
-          adQuery.data?.adName || adQuery.data?.externalAdId || ti("adRecord")
-        }
-        description={adQuery.data?.campaignName || ti("adDetailsTitle", { id })}
-        actions={
-          <Button variant="outline" render={<Link href="/advertising" />}>
-            {ti("backToAdvertising")}
-          </Button>
-        }
-      />
-
-      <ReportRangeControls range={range} showComparison={false} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="ghost" render={<Link href="/advertising" />}>
+          {ti("backToAdvertising")}
+        </Button>
+        <PeriodControl range={range} />
+      </div>
+      <header className="space-y-1 wrap-anywhere">
+        <p className="text-sm text-muted-foreground">
+          <bdi>{adQuery.data?.campaignName || ti("adRecord")}</bdi> ·{" "}
+          <bdi>{adQuery.data?.externalAdId || "#" + id}</bdi>
+        </p>
+        <h1 className="text-2xl font-bold sm:text-3xl">
+          <bdi>{adQuery.data?.adName || ti("adDetailsTitle", { id })}</bdi>
+        </h1>
+      </header>
       {adQuery.isError && (
         <ErrorState
           description={te("fetchAdvertising")}
           onRetry={() => void adQuery.refetch()}
         />
       )}
-      <Card>
-        <CardHeader className="flex flex-col gap-4 border-b sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle className="text-base font-semibold">
-              {ti("performanceTitle")}
-            </CardTitle>
-            <CardDescription>{ti("dateBasisNote")}</CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {!enabled ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              {ti("chooseCustomDates")}
-            </p>
-          ) : performanceQuery.isError && !result ? (
-            <ErrorState
-              description={te("fetchInsights")}
-              onRetry={() => void performanceQuery.refetch()}
-            />
-          ) : performanceQuery.isPending && !result ? (
-            <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {Array.from({ length: 3 }, (_, index) => (
-                  <div
-                    key={index}
-                    className="h-24 animate-pulse rounded-lg border bg-card"
-                  />
-                ))}
-              </div>
-              <div className="h-72 animate-pulse rounded-lg bg-muted" />
+      <div className="space-y-4">
+        {!enabled ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {ti("chooseCustomDates")}
+          </p>
+        ) : performanceQuery.isError && !result ? (
+          <ErrorState
+            description={te("fetchInsights")}
+            onRetry={() => void performanceQuery.refetch()}
+          />
+        ) : performanceQuery.isPending && !result ? (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 3 }, (_, index) => (
+                <div
+                  key={index}
+                  className="h-24 animate-pulse rounded-lg border bg-card"
+                />
+              ))}
             </div>
-          ) : (
-            <>
-              <section className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))]">
-                  <ProfitCard
-                    lead
-                    label={ti("adProfit")}
-                    amount={periodNetProfit}
-                  />
-                  <StatCard
-                    label={ti("deliveredInRange")}
-                    icon={PackageCheck}
-                    tone="primary"
-                    value={formatMetric(summary?.deliveredOrders, locale)}
-                  />
-                  <StatCard
-                    label={ti("spendPerDeliveredOrder")}
-                    icon={Receipt}
-                    tone="spend"
-                    value={formatMetric(
-                      summary?.costPerDeliveredOrder,
-                      locale,
-                      true,
-                    )}
-                  />
-                  <StatCard
-                    label={ti("advertisingSpend")}
-                    icon={DollarSign}
-                    tone="spend"
-                    value={formatMetric(
-                      getSummaryValue(root, summary, "advertisingSpend"),
-                      locale,
-                      true,
-                    )}
-                  />
-                </div>
-              </section>
-
-              <section className="space-y-3">
-                <h2 className="text-lg font-semibold">
-                  {ti("dailyPerformance")}
-                </h2>
-                <AdvertisingTrendChart
-                  data={trend}
-                  locale={locale}
-                  labels={{
-                    spend: ti("windsorSpend"),
-                    revenue: ti("productRevenue"),
-                    netProfit: ti("adProfit"),
-                  }}
-                  emptyMessage={ti("noDailyPerformance")}
+            <div className="h-72 animate-pulse rounded-lg bg-muted" />
+          </div>
+        ) : (
+          <>
+            <div>
+              <div className={metricStrip}>
+                <ProfitCard
+                  compact
+                  lead
+                  label={ti("adProfit")}
+                  amount={periodNetProfit}
                 />
-              </section>
-
-              <section className="space-y-3">
-                <h2 className="text-lg font-semibold">{ti("linkedOrders")}</h2>
-                {linkedOrders && linkedOrders.length > 0 ? (
-                  <>
-                    <div className="overflow-x-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow className="hover:bg-transparent">
-                            <TableHead>{ti("orderNumber")}</TableHead>
-                            <TableHead>{ti("createdAt")}</TableHead>
-                            <TableHead>{ti("status")}</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {linkedOrders.map((row, index) => {
-                            const source = linkedOrderSource(row);
-                            // Nest exposes the order entity id as id. orderId is the business reference.
-                            const orderId =
-                              positiveInteger(source.orderDbId) ??
-                              positiveInteger(source.id);
-                            const createdAt = source.creationDate;
-                            const status = isOrderStatus(source.status)
-                              ? source.status
-                              : undefined;
-                            const identifier = orderNumber(row);
-                            return (
-                              <TableRow
-                                key={orderId ?? `${identifier}-${index}`}
-                              >
-                                <TableCell className="font-medium">
-                                  {orderId ? (
-                                    <Link
-                                      href={`/orders/${orderId}`}
-                                      className="text-primary hover:underline"
-                                    >
-                                      {identifier}
-                                    </Link>
-                                  ) : (
-                                    identifier
-                                  )}
-                                </TableCell>
-                                <TableCell>
-                                  {typeof createdAt === "string"
-                                    ? formatDate(createdAt, locale)
-                                    : "—"}
-                                </TableCell>
-                                <TableCell>
-                                  {status ? (
-                                    <StatusBadge status={status} />
-                                  ) : (
-                                    "—"
-                                  )}
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })}
-                        </TableBody>
-                      </Table>
-                    </div>
-                    {pagination && pagination.totalPages > 1 && (
-                      <Pagination
-                        currentPage={pagination.currentPage}
-                        totalPages={pagination.totalPages}
-                        hasPreviousPage={pagination.hasPreviousPage}
-                        hasNextPage={pagination.hasNextPage}
-                        onPrevious={() =>
-                          setPage((current) => Math.max(1, current - 1))
-                        }
-                        onNext={() => setPage((current) => current + 1)}
-                        onFirst={() => setPage(1)}
-                        onLast={() => setPage(pagination.totalPages)}
-                        isFetching={performanceQuery.isFetching}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <p className="py-5 text-sm text-muted-foreground">
-                    {ti("noLinkedOrders")}
-                  </p>
-                )}
-              </section>
-              <section className="space-y-3">
-                <h2 className="text-lg font-semibold">
-                  {ti("productPerformance")}
-                </h2>
-                <ReportDataTable
-                  value={root?.products}
-                  locale={locale}
-                  emptyMessage={ti("notAvailable")}
-                  invalidMessage={te("fetchInsights")}
+                <StatCard
+                  compact
+                  label={ui("delivered")}
+                  icon={PackageCheck}
+                  tone="primary"
+                  value={formatMetric(summary?.deliveredOrders, locale)}
                 />
-              </section>
+                <StatCard
+                  compact
+                  label={ui("cost")}
+                  icon={Receipt}
+                  tone="spend"
+                  value={formatMetric(
+                    summary?.costPerDeliveredOrder,
+                    locale,
+                    true,
+                  )}
+                />
+                <StatCard
+                  compact
+                  label={ti("advertisingSpend")}
+                  icon={DollarSign}
+                  tone="spend"
+                  value={formatMetric(
+                    getSummaryValue(root, summary, "advertisingSpend"),
+                    locale,
+                    true,
+                  )}
+                />
+              </div>
+            </div>
 
-              <details className="border-t pt-4">
-                <summary className="cursor-pointer font-semibold">
-                  {ti("financialPerformance")}
-                </summary>
-                <dl className="mt-3 divide-y">
-                  {financialMetrics.map(([key, label]) => (
-                    <div key={key} className="flex justify-between gap-3 py-2">
-                      <dt>{label}</dt>
-                      <dd className="font-semibold tabular-nums">
-                        {formatMetric(
-                          getSummaryValue(root, summary, key),
-                          locale,
-                          true,
-                        )}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </details>
-            </>
-          )}
-        </CardContent>
-      </Card>
+            <Card className="gap-3 px-4">
+              <h2 className="text-lg font-semibold">{ui("trend")}</h2>
+              <AdvertisingTrendChart
+                data={trend}
+                locale={locale}
+                labels={{
+                  spend: ti("windsorSpend"),
+                  revenue: ti("productRevenue"),
+                  netProfit: ti("adProfit"),
+                }}
+                emptyMessage={ti("noDailyPerformance")}
+              />
+            </Card>
+
+            <Card className="gap-3 px-4">
+              <h2 className="text-lg font-semibold">{ti("linkedOrders")}</h2>
+              {linkedOrders && linkedOrders.length > 0 ? (
+                <>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="hover:bg-text-sidebar-accent-foreground">
+                          <TableHead>{ti("orderNumber")}</TableHead>
+                          <TableHead>{ti("createdAt")}</TableHead>
+                          <TableHead>{ti("status")}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {linkedOrders.map((row, index) => {
+                          const source = linkedOrderSource(row);
+                          // Nest exposes the order entity id as id. orderId is the business reference.
+                          const orderId =
+                            positiveInteger(source.orderDbId) ??
+                            positiveInteger(source.id);
+                          const createdAt = source.creationDate;
+                          const status = isOrderStatus(source.status)
+                            ? source.status
+                            : undefined;
+                          const identifier = orderNumber(row);
+                          return (
+                            <TableRow key={orderId ?? `${identifier}-${index}`}>
+                              <TableCell className="font-medium">
+                                {orderId ? (
+                                  <Link
+                                    href={`/orders/${orderId}`}
+                                    className="text-primary hover:underline"
+                                  >
+                                    {identifier}
+                                  </Link>
+                                ) : (
+                                  identifier
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {typeof createdAt === "string"
+                                  ? formatDate(createdAt, locale)
+                                  : "—"}
+                              </TableCell>
+                              <TableCell>
+                                {status ? <StatusBadge status={status} /> : "—"}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  {pagination && pagination.totalPages > 1 && (
+                    <Pagination
+                      currentPage={pagination.currentPage}
+                      totalPages={pagination.totalPages}
+                      hasPreviousPage={pagination.hasPreviousPage}
+                      hasNextPage={pagination.hasNextPage}
+                      onPrevious={() =>
+                        setPage((current) => Math.max(1, current - 1))
+                      }
+                      onNext={() => setPage((current) => current + 1)}
+                      onFirst={() => setPage(1)}
+                      onLast={() => setPage(pagination.totalPages)}
+                      isFetching={performanceQuery.isFetching}
+                    />
+                  )}
+                </>
+              ) : (
+                <p className="py-5 text-sm text-muted-foreground">
+                  {ti("noLinkedOrders")}
+                </p>
+              )}
+            </Card>
+            <Card className="gap-3 px-4">
+              <h2 className="text-lg font-semibold">
+                {ti("productPerformance")}
+              </h2>
+              <ReportDataTable
+                value={root?.products}
+                locale={locale}
+                emptyMessage={ti("notAvailable")}
+                invalidMessage={te("fetchInsights")}
+              />
+            </Card>
+
+            <details className="rounded-lg border bg-card p-4">
+              <summary className="cursor-pointer font-semibold">
+                {ti("financialPerformance")}
+              </summary>
+              <dl className="mt-3 divide-y">
+                {financialMetrics.map(([key, label]) => (
+                  <div key={key} className="flex justify-between gap-3 py-2">
+                    <dt>{label}</dt>
+                    <dd className="font-semibold tabular-nums">
+                      {formatMetric(
+                        getSummaryValue(root, summary, key),
+                        locale,
+                        true,
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          </>
+        )}
+      </div>
     </div>
   );
 }

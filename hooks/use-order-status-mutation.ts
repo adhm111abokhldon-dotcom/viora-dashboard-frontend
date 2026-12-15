@@ -4,7 +4,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { toast as notify } from "sonner";
 import { useTranslations } from "next-intl";
-import { deleteOrder, cancelOrder, deliverOrder, updateOrder } from "@/lib/api";
+import {
+  restoreOrder,
+  deleteOrder,
+  cancelOrder,
+  deliverOrder,
+  updateOrder,
+} from "@/lib/api";
 import { invalidateOrder } from "@/lib/invalidate";
 import { useAppToast } from "@/lib/toast";
 
@@ -15,6 +21,7 @@ type OrderAction =
 export function useOrderStatusMutation() {
   const queryClient = useQueryClient();
   const op = useTranslations("operations");
+  const desk = useTranslations("salesDesk");
   const toast = useAppToast();
 
   return useMutation({
@@ -29,8 +36,26 @@ export function useOrderStatusMutation() {
     },
     onSuccess: async (_order, change) => {
       const { action, id } = change;
-      if (action === "delete") notify.success(op("deleted", { id }));
-      else if (action === "collection")
+      if (action === "delete") {
+        notify.success(desk("removed", { id }), {
+          duration: 12000,
+          action: {
+            label: desk("restore"),
+            onClick: () => {
+              notify.promise(
+                restoreOrder(id).then(() =>
+                  invalidateOrder(queryClient, "restore", id),
+                ),
+                {
+                  loading: op("working"),
+                  success: desk("restored"),
+                  error: desk("restoreFailed"),
+                },
+              );
+            },
+          },
+        });
+      } else if (action === "collection")
         notify.success(op(change.received ? "collected" : "undone"));
       else
         toast.success(

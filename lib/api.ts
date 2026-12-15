@@ -2,11 +2,6 @@ const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api"
 ).replace(/\/+$/, "");
 
-// Shared deployments must confirm that PATCH replaces removed lines safely.
-export const canRemoveOrderLines =
-  process.env.NEXT_PUBLIC_ORDER_LINE_REMOVAL === "true" ||
-  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(API_URL);
-
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -264,19 +259,21 @@ export type OrderItem = {
 };
 
 export type Order = {
+  legacyMongoId?: string | null;
+  legacyOrderNumber?: string | null;
   id: number;
   orderId: string;
   orderNumber: string | null;
   totalAmount: number | string;
   customerName: string;
   phone: string;
-  address: string;
+  address: string | null;
   status: OrderStatus;
   deliveryCost: number | string;
   deliveryCharged: number | string;
   ad?: { id: number; adName?: string | null; externalAdId?: string | null } | null;
   adId?: number | null;
-  isPaymentReceived: boolean;
+  isPaymentReceived: boolean | null;
   items: OrderItem[];
   createdAt: string;
   deliveredAt?: string | null;
@@ -369,6 +366,11 @@ export async function deliverOrder(id: number): Promise<Order> {
 export async function deleteOrder(id: number) {
   const result = await request<{ id: number; deleted: boolean }>("/orders/" + id, { method: "DELETE" });
   if (!result.deleted || result.id !== id) throw new Error("Deletion was not confirmed");
+}
+
+export async function restoreOrder(id: number) {
+  const result = await request<{ id: number; deleted: boolean }>("/orders/" + id + "/restore", { method: "PATCH" });
+  if (result.deleted !== false || result.id !== id) throw new Error("Restoration was not confirmed");
 }
 
 export async function cancelOrder(id: number): Promise<Order> {

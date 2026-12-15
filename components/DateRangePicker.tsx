@@ -14,7 +14,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { beirutToday, DATE_PRESETS, getPresetWindow, formatWindow, type DateWindow } from "@/lib/date-range";
+import { beirutToday, DATE_PRESETS, getPresetWindow, formatWindow, type DateWindow, type PresetRange } from "@/lib/date-range";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
@@ -27,6 +27,7 @@ interface DateRangePickerProps {
   active?: boolean;
   allowFuture?: boolean;
   onClear?: () => void;
+  onPreset?: (preset: PresetRange) => void;
   className?: string;
 }
 
@@ -41,6 +42,7 @@ export function DateRangePicker({
   active = false,
   allowFuture = false,
   onClear,
+  onPreset,
   className,
 }: DateRangePickerProps) {
   const t = useTranslations("dateRange");
@@ -52,11 +54,13 @@ export function DateRangePicker({
   const ti = useTranslations("integration");
   const [reversed, setReversed] = useState(false);
   const [open, setOpen] = useState(false);
+  const [preset, setPreset] = useState<PresetRange>();
   const [draft, setDraft] = useState<DayPickerRange | undefined>();
 
   function handleOpenChange(next: boolean) {
     if (next) {
       setReversed(false);
+      setPreset(undefined);
       setDraft(value ?? undefined);
     }
     setOpen(next);
@@ -64,7 +68,8 @@ export function DateRangePicker({
 
   function apply() {
     if (reversed || !draft?.from || (draft.to && draft.to < draft.from)) return;
-    onChange({ from: draft.from, to: draft.to ?? draft.from });
+    if (preset && onPreset) onPreset(preset);
+    else onChange({ from: draft.from, to: draft.to ?? draft.from });
     setOpen(false);
   }
 
@@ -100,6 +105,7 @@ export function DateRangePicker({
           <div className="flex max-w-80 flex-wrap gap-1 border-b p-2 sm:max-w-xl">
             {DATE_PRESETS.filter((preset) => preset !== "max").map((preset) => (
               <Button key={preset} variant="ghost" size="sm" onClick={() => {
+                setPreset(preset);
                 setDraft(getPresetWindow(preset) ?? undefined);
                 setReversed(false);
               }}>{t(`ranges.${preset}`)}</Button>
@@ -113,6 +119,7 @@ export function DateRangePicker({
           selected={draft}
           today={today}
           onSelect={(_, day) => {
+            setPreset(undefined);
             if (!draft?.from || draft.to) {
               setDraft({ from: day });
               setReversed(false);
@@ -137,7 +144,7 @@ export function DateRangePicker({
           <div className="flex shrink-0 gap-2">
             {onClear && (
               <Button size="sm" variant="ghost" onClick={() => { onClear(); setOpen(false); }}>
-                {ui("clear")}
+                {onPreset ? t("ranges.max") : ui("clear")}
               </Button>
             )}
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>

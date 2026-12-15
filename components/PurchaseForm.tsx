@@ -1,10 +1,20 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useTranslations } from "next-intl";
-import { Plus, Trash2 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { CalendarDays, Plus, Trash2 } from "lucide-react";
 
-import { beirutToday, toDateKey } from "@/lib/date-range";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from "@/components/ui/popover";
+import { arSA, enUS } from "react-day-picker/locale";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { FormInput, SearchChoice } from "@/components/SearchChoice";
+import { productImages, ProductThumbnail } from "@/components/ProductThumbnail";
+import { beirutToday, parseDateKey, toDateKey } from "@/lib/date-range";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -47,9 +57,6 @@ function createEmptyRow(key: number): PurchaseRow {
   };
 }
 
-const fieldClass =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
-
 export default function PurchaseForm({
   products,
   initialPurchase,
@@ -58,13 +65,19 @@ export default function PurchaseForm({
   onSubmit,
 }: PurchaseFormProps) {
   const t = useTranslations("purchases");
+  const locale = useLocale();
+  const [dateOpen, setDateOpen] = useState(false);
+  const options = products.map((p) => ({
+    value: String(p.id),
+    label: [p.name, p.productNumber].filter(Boolean).join(" · "),
+  }));
+  const chosen = new Map(products.map((p) => [String(p.id), p]));
   const tc = useTranslations("common");
   const [supplierName, setSupplierName] = useState(
     initialPurchase?.supplierName ?? "",
   );
   const [purchaseDate, setPurchaseDate] = useState(
-    initialPurchase?.purchaseDate.slice(0, 10) ??
-      toDateKey(beirutToday()),
+    initialPurchase?.purchaseDate.slice(0, 10) ?? toDateKey(beirutToday()),
   );
   const [notes, setNotes] = useState(initialPurchase?.notes ?? "");
   const [deliveryCost, setDeliveryCost] = useState(
@@ -124,53 +137,78 @@ export default function PurchaseForm({
   }
 
   return (
-    <form className="space-y-6" onSubmit={handleSubmit}>
+    <form
+      className="grid items-start gap-4 xl:grid-cols-[minmax(18rem,1fr)_minmax(0,1.6fr)]"
+      onSubmit={handleSubmit}
+    >
       <Card className="shadow-none">
         <CardHeader className="border-b">
-          <CardTitle className="text-base font-semibold">{t("supplier")}</CardTitle>
+          <CardTitle className="text-base font-semibold">
+            {t("supplier")}
+          </CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
-          <label className="space-y-2 text-sm font-medium">
-            <span>{t("supplierName")}</span>
-            <Input
-              value={supplierName}
-              onChange={(event) => setSupplierName(event.target.value)}
-              maxLength={150}
-              required
-              disabled={isSubmitting}
-            />
-          </label>
-          <label className="space-y-2 text-sm font-medium">
-            <span>{t("purchaseDate")}</span>
-            <Input
-              type="date"
-              value={purchaseDate}
-              onChange={(event) => setPurchaseDate(event.target.value)}
-              required
-              disabled={isSubmitting}
-            />
-          </label>
-          <label className="space-y-2 text-sm font-medium">
-            <span>{t("deliveryCost")}</span>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              value={deliveryCost}
-              onChange={(event) => setDeliveryCost(event.target.value)}
-              disabled={isSubmitting}
-            />
-          </label>
-          <label className="space-y-2 text-sm font-medium">
-            <span>{t("notes")}</span>
-            <Input
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              disabled={isSubmitting}
-            />
-          </label>
+        <CardContent className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+          <FormInput
+            label={t("supplierName")}
+            value={supplierName}
+            onChange={(event) => setSupplierName(event.target.value)}
+            maxLength={150}
+            required
+            disabled={isSubmitting}
+          />
+          <Field>
+            <FieldLabel htmlFor="purchase-date">{t("purchaseDate")}</FieldLabel>
+            <Popover open={dateOpen} onOpenChange={setDateOpen}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    id="purchase-date"
+                    type="button"
+                    variant="outline"
+                    disabled={isSubmitting}
+                    className="h-9 justify-start"
+                  />
+                }
+              >
+                <CalendarDays />
+                {parseDateKey(purchaseDate).toLocaleDateString(locale, {
+                  dateStyle: "medium",
+                  numberingSystem: "latn",
+                })}
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  required
+                  selected={parseDateKey(purchaseDate)}
+                  defaultMonth={parseDateKey(purchaseDate)}
+                  locale={locale === "ar" ? arSA : enUS}
+                  dir={locale === "ar" ? "rtl" : "ltr"}
+                  onSelect={(day) => {
+                    setPurchaseDate(toDateKey(day));
+                    setDateOpen(false);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          </Field>
+          <FormInput
+            label={t("deliveryCost")}
+            type="number"
+            min="0"
+            step="0.01"
+            value={deliveryCost}
+            onChange={(event) => setDeliveryCost(event.target.value)}
+            disabled={isSubmitting}
+          />
+          <FormInput
+            label={t("notes")}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            disabled={isSubmitting}
+          />
           {!editing && (
-            <label className="space-y-2 text-sm font-medium sm:col-span-2">
+            <label className="space-y-2 text-sm font-medium sm:col-span-2 xl:col-span-1">
               <span>{t("invoice")}</span>
               <Input
                 type="file"
@@ -192,7 +230,10 @@ export default function PurchaseForm({
                 {t("invoiceHint")}
               </span>
               {invoiceError && (
-                <span role="alert" className="block text-xs font-normal text-destructive">
+                <span
+                  role="alert"
+                  className="block text-xs font-normal text-destructive"
+                >
                   {t("invoiceTooLarge")}
                 </span>
               )}
@@ -203,14 +244,13 @@ export default function PurchaseForm({
 
       <Card className="shadow-none">
         <CardHeader className="border-b">
-          <CardTitle className="text-base font-semibold">{t("itemsTitle")}</CardTitle>
+          <CardTitle className="text-base font-semibold">
+            {t("itemsTitle")}
+          </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-5 pt-5">
+        <CardContent className="space-y-4">
           {rows.map((row, index) => (
-            <div
-              key={row.key}
-              className="space-y-4 rounded-lg border p-4"
-            >
+            <div key={row.key} className="space-y-3 border-b pb-4">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-sm font-medium">
                   {t("item", { number: index + 1 })}
@@ -253,105 +293,90 @@ export default function PurchaseForm({
 
               {row.newProduct && !editing ? (
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <label className="space-y-2 text-sm font-medium">
-                    <span>{t("productName")}</span>
-                    <Input
-                      value={row.name}
-                      maxLength={150}
-                      onChange={(event) =>
-                        updateRow(row.key, { name: event.target.value })
-                      }
-                      required
-                      disabled={isSubmitting}
-                    />
-                  </label>
-                  <label className="space-y-2 text-sm font-medium">
-                    <span>{t("brand")}</span>
-                    <Input
-                      value={row.brand}
-                      maxLength={100}
-                      onChange={(event) =>
-                        updateRow(row.key, { brand: event.target.value })
-                      }
-                      disabled={isSubmitting}
-                    />
-                  </label>
-                  <label className="space-y-2 text-sm font-medium">
-                    <span>{t("salePrice")}</span>
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={row.defaultSalePrice}
-                      onChange={(event) =>
-                        updateRow(row.key, {
-                          defaultSalePrice: event.target.value,
-                        })
-                      }
-                      required
-                      disabled={isSubmitting}
-                    />
-                  </label>
-                </div>
-              ) : (
-                <label className="block max-w-xl space-y-2 text-sm font-medium">
-                  <span>{t("existingProduct")}</span>
-                  <select
-                    className={fieldClass}
-                    value={row.productId}
+                  <FormInput
+                    label={t("productName")}
+                    value={row.name}
+                    maxLength={150}
                     onChange={(event) =>
-                      updateRow(row.key, { productId: event.target.value })
-                    }
-                    required
-                    disabled={isSubmitting}
-                  >
-                    <option value="">{t("selectProduct")}</option>
-                    {products.map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.name} · #{product.productNumber}
-                      </option>
-                    ))}
-                    {row.productId &&
-                      !products.some(
-                        (product) => String(product.id) === row.productId,
-                      ) && (
-                        <option value={row.productId}>
-                          {row.productId}
-                        </option>
-                      )}
-                  </select>
-                </label>
-              )}
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="space-y-2 text-sm font-medium">
-                  <span>{t("quantity")}</span>
-                  <Input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={row.quantity}
-                    onChange={(event) =>
-                      updateRow(row.key, { quantity: event.target.value })
+                      updateRow(row.key, { name: event.target.value })
                     }
                     required
                     disabled={isSubmitting}
                   />
-                </label>
-                <label className="space-y-2 text-sm font-medium">
-                  <span>{t("unitCost")}</span>
-                  <Input
+                  <FormInput
+                    label={t("brand")}
+                    value={row.brand}
+                    maxLength={100}
+                    onChange={(event) =>
+                      updateRow(row.key, { brand: event.target.value })
+                    }
+                    disabled={isSubmitting}
+                  />
+                  <FormInput
+                    label={t("salePrice")}
                     type="number"
                     min="0"
                     step="0.01"
-                    value={row.unitCost}
+                    value={row.defaultSalePrice}
                     onChange={(event) =>
-                      updateRow(row.key, { unitCost: event.target.value })
+                      updateRow(row.key, {
+                        defaultSalePrice: event.target.value,
+                      })
                     }
                     required
                     disabled={isSubmitting}
                   />
-                </label>
+                </div>
+              ) : (
+                <div className="flex items-end gap-3">
+                  {row.productId && (
+                    <ProductThumbnail
+                      urls={productImages(chosen.get(row.productId)?.images)}
+                      className="size-10"
+                    />
+                  )}
+                  <SearchChoice
+                    className="min-w-0 flex-1"
+                    label={t("existingProduct")}
+                    value={row.productId}
+                    options={options}
+                    fallback={
+                      initialPurchase?.items.find(
+                        (i) => String(i.productId) === row.productId,
+                      )?.product?.name ?? row.productId
+                    }
+                    required
+                    disabled={isSubmitting}
+                    onChange={(productId) => updateRow(row.key, { productId })}
+                  />
+                </div>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormInput
+                  label={t("quantity")}
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={row.quantity}
+                  onChange={(event) =>
+                    updateRow(row.key, { quantity: event.target.value })
+                  }
+                  required
+                  disabled={isSubmitting}
+                />
+                <FormInput
+                  label={t("unitCost")}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={row.unitCost}
+                  onChange={(event) =>
+                    updateRow(row.key, { unitCost: event.target.value })
+                  }
+                  required
+                  disabled={isSubmitting}
+                />
               </div>
             </div>
           ))}
@@ -371,13 +396,17 @@ export default function PurchaseForm({
         </CardContent>
       </Card>
 
-      <div className="flex justify-end gap-2">
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting
-            ? t("saving")
-            : editing
-              ? tc("save")
-              : t("save")}
+      <div className="col-span-full flex justify-end gap-2 rounded-lg border bg-card p-3">
+        <Button
+          type="submit"
+          size="lg"
+          className="max-sm:w-full"
+          disabled={
+            isSubmitting ||
+            rows.some((row) => !row.newProduct && !row.productId)
+          }
+        >
+          {isSubmitting ? t("saving") : editing ? tc("save") : t("save")}
         </Button>
       </div>
     </form>

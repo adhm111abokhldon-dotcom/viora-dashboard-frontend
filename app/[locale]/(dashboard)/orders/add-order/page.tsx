@@ -124,7 +124,7 @@ export default function NewOrderPage() {
         title={t("addTitle")}
       />
 
-      <form className="space-y-6" onSubmit={handleSubmit}>
+      <form className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]" onSubmit={handleSubmit}>
         <Card>
           <CardHeader>
             <CardTitle>{t("customerInformation")}</CardTitle>
@@ -165,7 +165,7 @@ export default function NewOrderPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="xl:row-span-2 xl:col-start-2 xl:row-start-1">
           <CardHeader>
             <CardTitle>{t("products")}</CardTitle>
           </CardHeader>
@@ -173,7 +173,7 @@ export default function NewOrderPage() {
             {lines.map((line, index) => (
               <div
                 key={line.key}
-                className="grid gap-3 rounded-md border p-4 sm:grid-cols-4"
+                className="grid min-w-0 gap-3 border-b pb-4 sm:grid-cols-4"
               >
                 <ProductChoice
                   className="min-w-0 sm:col-span-2"
@@ -260,7 +260,7 @@ export default function NewOrderPage() {
           </CardContent>
         </Card>
 
-        <div className="flex justify-end gap-3">
+        <div className="col-span-full flex flex-wrap justify-end gap-3 rounded-lg border bg-card p-3">
           <Button
             type="button"
             variant="outline"

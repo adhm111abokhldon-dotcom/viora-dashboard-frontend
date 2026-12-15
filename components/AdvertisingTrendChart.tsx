@@ -59,12 +59,17 @@ export default function AdvertisingTrendChart({
 
   return (
     <ChartContainer config={config} className="h-[320px] w-full aspect-auto">
-      <ComposedChart style={{direction:"ltr"}} data={data} margin={{ top: 8, right: 24, left: 8, bottom: 4 }}>
+      <ComposedChart
+        style={{ direction: "ltr" }}
+        data={data}
+        margin={{ top: 8, right: 24, left: 8, bottom: 4 }}
+      >
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="date"
           tickFormatter={(value: string) => formatDate(value, locale)}
           tickLine={false}
+          tick={{ fill: "var(--muted-foreground)" }}
           axisLine={false}
           minTickGap={24}
         />
@@ -72,6 +77,7 @@ export default function AdvertisingTrendChart({
           width={78}
           tickFormatter={(value: number) => formatCurrency(value, locale)}
           tickLine={false}
+          tick={{ fill: "var(--muted-foreground)" }}
           axisLine={false}
         />
         <ChartTooltip

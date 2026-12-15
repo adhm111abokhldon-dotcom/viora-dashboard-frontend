@@ -28,7 +28,8 @@ import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
-import { deletePurchase, getPurchase } from "@/lib/api";
+import { ProductThumbnail } from "@/components/ProductThumbnail";
+import { deletePurchase, getPurchase, getInventory } from "@/lib/api";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { invalidatePurchase } from "@/lib/invalidate";
 import { useAppToast } from "@/lib/toast";
@@ -54,10 +55,20 @@ export default function PurchaseDetailPage() {
     onError: (error) => toast.error(error, "deletePurchase"),
   });
 
+  const totals = useTranslations("orders");
+  const inventory = useQuery({
+    queryKey: ["inventory"],
+    queryFn: getInventory,
+    enabled: Number.isInteger(id) && id > 0,
+  });
   const purchaseQuery = useQuery({
     queryKey: ["purchase", id],
     queryFn: () => getPurchase(id),
-    enabled: Number.isInteger(id) && id > 0 && !deleteMutation.isPending && !deleteMutation.isSuccess,
+    enabled:
+      Number.isInteger(id) &&
+      id > 0 &&
+      !deleteMutation.isPending &&
+      !deleteMutation.isSuccess,
     staleTime: 60_000,
   });
 
@@ -79,21 +90,21 @@ export default function PurchaseDetailPage() {
   }
 
   const purchase = purchaseQuery.data;
+  const invoiceUrl = purchase.invoiceImageUrl ?? purchase.invoice;
+  const stock = new Map(inventory.data?.map((p) => [p.id, p]));
 
   return (
-    <div className="mx-auto w-full max-w-400 space-y-7">
+    <div className="mx-auto w-full max-w-400 space-y-4 wrap-anywhere">
       <PageHeader
         title={t("detailTitle")}
-        description={purchase.supplierName}
+        compact
+        description={purchase.purchaseNumber ?? purchase.supplierName}
         actions={
           <>
             <Button variant="outline" render={<Link href="/purchases" />}>
               {t("back")}
             </Button>
-            <Button
-              variant="outline"
-              render={<Link href={`/purchases/${purchase.id}/edit`} />}
-            >
+            <Button render={<Link href={`/purchases/${purchase.id}/edit`} />}>
               {t("edit")}
             </Button>
             <Button variant="destructive" onClick={() => setConfirmOpen(true)}>
@@ -104,13 +115,26 @@ export default function PurchaseDetailPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 max-sm:[&>div:first-child]:col-span-2 gap-px rounded-lg border overflow-hidden bg-border sm:grid-cols-3">
         <StatCard
+          compact
+          label={totals("total")}
+          icon={ReceiptText}
+          tone="primary"
+          value={
+            purchase.totalCost == null
+              ? "—"
+              : formatCurrency(Number(purchase.totalCost), locale)
+          }
+        />
+        <StatCard
+          compact
           label={t("itemsTitle")}
           value={formatNumber(purchase.items.length, locale as "en" | "ar")}
           icon={Package}
         />
         <StatCard
+          compact
           label={t("deliveryCost")}
           value={formatCurrency(
             Number(purchase.deliveryCost ?? 0),
@@ -155,11 +179,11 @@ export default function PurchaseDetailPage() {
               <p className="mt-1 font-medium">{purchase.notes}</p>
             </div>
           )}
-          {(purchase.invoiceImageUrl ?? purchase.invoice) && (
+          {invoiceUrl && (
             <div>
               <p className="text-sm text-muted-foreground">{t("invoice")}</p>
               <a
-                href={(purchase.invoiceImageUrl ?? purchase.invoice)!}
+                href={invoiceUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-1 inline-flex font-medium text-primary underline-offset-4 hover:underline"
@@ -187,9 +211,16 @@ export default function PurchaseDetailPage() {
                   className="grid gap-2 py-4 sm:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]"
                 >
                   <div className="flex items-center gap-2">
-                    <ReceiptText className="size-4 text-muted-foreground" />
+                    <ProductThumbnail
+                      urls={[
+                        stock.get(item.productId)?.productImageUrl ?? "",
+                      ].filter(Boolean)}
+                      className="size-10"
+                    />
                     <span className="font-medium">
-                      {item.product?.name ?? t("productNameUnavailable")}
+                      {item.product?.name ??
+                        stock.get(item.productId)?.name ??
+                        t("productNameUnavailable")}
                     </span>
                   </div>
                   <div className="text-sm text-muted-foreground">
