@@ -20,12 +20,9 @@ import {
 import { invalidateOrder } from "@/lib/invalidate";
 import { useAppToast } from "@/lib/toast";
 
-type OrderLine = {
-  key: number;
-  productId: string;
-  quantity: string;
-  unitSalePrice: string;
-};
+import { calculateDraft, type OrderLine } from "@/lib/order-draft";
+import { OrderSummary, LineSubtotal } from "@/components/OrderSummary";
+import { apiErrorMessage } from "@/lib/errors";
 
 function emptyLine(key: number): OrderLine {
   return { key, productId: "", quantity: "1", unitSalePrice: "" };
@@ -33,6 +30,7 @@ function emptyLine(key: number): OrderLine {
 
 export default function NewOrderPage() {
   const t = useTranslations("orderForm");
+  const validation = useTranslations("orders.edit");
   const ti = useTranslations("integration");
   const te = useTranslations("errors");
   const router = useRouter();
@@ -68,6 +66,7 @@ export default function NewOrderPage() {
   });
 
   function updateLine(key: number, patch: Partial<OrderLine>) {
+    if (mutation.isError) mutation.reset();
     setLines((current) =>
       current.map((line) => (line.key === key ? { ...line, ...patch } : line)),
     );
@@ -85,6 +84,7 @@ export default function NewOrderPage() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (draft.problem || mutation.isPending) return;
     const input: CreateOrderInput = {
       customerName: customerName.trim(),
       phone: phone.trim(),
@@ -114,75 +114,92 @@ export default function NewOrderPage() {
     return <div className="h-72 animate-pulse rounded-xl bg-muted" />;
   }
 
+  const draft = calculateDraft(
+    lines,
+    new Map(productsQuery.data.map((product) => [product.id, product])),
+    deliveryCharged,
+    deliveryCost,
+  );
   const availableProducts = productsQuery.data.filter(
     (product) => product.isAvailable,
   );
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t("addTitle")}
-      />
+      <PageHeader title={t("addTitle")} />
 
-      <form className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]" onSubmit={handleSubmit}>
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("customerInformation")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <FormInput label={t("customerName")}
+      <form
+        className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.55fr)]"
+        onSubmit={handleSubmit}
+      >
+        <div className="min-w-0 space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("customerInformation")}</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <FormInput
+                label={t("customerName")}
                 value={customerName}
                 onChange={(event) => setCustomerName(event.target.value)}
                 maxLength={150}
                 required
               />
-            <FormInput label={t("orderId")}
+              <FormInput
+                label={t("orderId")}
                 value={orderId}
                 onChange={(event) => setOrderId(event.target.value)}
                 maxLength={10}
                 required
               />
-            <FormInput label={t("phone")}
+              <FormInput
+                label={t("phone")}
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
                 maxLength={30}
                 required
               />
-            <FormInput label={t("address")} fieldClass="sm:col-span-2"
+              <FormInput
+                label={t("address")}
+                fieldClass="sm:col-span-2"
                 value={address}
                 onChange={(event) => setAddress(event.target.value)}
                 required
               />
-            <AdChoice
-              label={ti("adRecord")}
-              value={adId}
-              onChange={setAdId}
-              ads={adsQuery.data}
-              emptyLabel={ti("noLinkedAd")}
-              disabled={adsQuery.isPending || adsQuery.isError}
-            />
-            {adsQuery.isError && <FieldError>{ti("adsLoadError")}</FieldError>}
-          </CardContent>
-        </Card>
+              <AdChoice
+                showSummary
+                label={ti("adRecord")}
+                value={adId}
+                onChange={setAdId}
+                ads={adsQuery.data}
+                emptyLabel={ti("noLinkedAd")}
+                disabled={adsQuery.isPending || adsQuery.isError}
+              />
+              {adsQuery.isError && (
+                <FieldError>{ti("adsLoadError")}</FieldError>
+              )}
+            </CardContent>
+          </Card>
 
-        <Card className="xl:row-span-2 xl:col-start-2 xl:row-start-1">
-          <CardHeader>
-            <CardTitle>{t("products")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {lines.map((line, index) => (
-              <div
-                key={line.key}
-                className="grid min-w-0 gap-3 border-b pb-4 sm:grid-cols-4"
-              >
-                <ProductChoice
-                  className="min-w-0 sm:col-span-2"
-                  label={t("productNumber", { number: index + 1 })}
-                  value={line.productId}
-                  products={availableProducts}
-                  onChange={(value) => handleProductChange(line.key, value)}
-                />
-                <FormInput label={t("quantity")}
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("products")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {lines.map((line, index) => (
+                <div
+                  key={line.key}
+                  className="grid min-w-0 gap-3 border-b pb-4 sm:grid-cols-4"
+                >
+                  <ProductChoice
+                    className="min-w-0 sm:col-span-2"
+                    label={t("productNumber", { number: index + 1 })}
+                    value={line.productId}
+                    products={availableProducts}
+                    onChange={(value) => handleProductChange(line.key, value)}
+                  />
+                  <FormInput
+                    label={t("quantity")}
                     type="number"
                     min="1"
                     step="1"
@@ -192,7 +209,8 @@ export default function NewOrderPage() {
                     }
                     required
                   />
-                <FormInput label={t("sellingPriceUnit")}
+                  <FormInput
+                    label={t("sellingPriceUnit")}
                     type="number"
                     min="0"
                     step="0.01"
@@ -204,62 +222,77 @@ export default function NewOrderPage() {
                     }
                     required
                   />
-                {lines.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="sm:col-span-4 sm:justify-self-end"
-                    onClick={() =>
-                      setLines((current) =>
-                        current.filter((item) => item.key !== line.key),
-                      )
-                    }
-                  >
-                    {ti("removeItem")}
-                  </Button>
-                )}
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() =>
-                setLines((current) => [...current, emptyLine(Date.now())])
-              }
-              disabled={availableProducts.length === 0}
-            >
-              {t("addAnotherProduct")}
-            </Button>
-            {availableProducts.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                {ti("noAvailableProducts")}
-              </p>
-            )}
-          </CardContent>
-        </Card>
+                  <LineSubtotal cents={draft.subtotals[index]} />
+                  {lines.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="sm:justify-self-end"
+                      onClick={() =>
+                        setLines((current) =>
+                          current.filter((item) => item.key !== line.key),
+                        )
+                      }
+                    >
+                      {ti("removeItem")}
+                    </Button>
+                  )}
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  setLines((current) => [...current, emptyLine(Date.now())])
+                }
+                disabled={availableProducts.length === 0}
+              >
+                {t("addAnotherProduct")}
+              </Button>
+              {availableProducts.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {ti("noAvailableProducts")}
+                </p>
+              )}
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("delivery")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <FormInput label={t("deliveryCharged")}
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("delivery")}</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <FormInput
+                label={t("deliveryCharged")}
                 type="number"
                 min="0"
                 step="0.01"
+                required
                 value={deliveryCharged}
                 onChange={(event) => setDeliveryCharged(event.target.value)}
               />
-            <FormInput label={t("deliveryCost")}
+              <FormInput
+                label={t("deliveryCost")}
                 type="number"
                 min="0"
                 step="0.01"
+                required
                 value={deliveryCost}
                 onChange={(event) => setDeliveryCost(event.target.value)}
               />
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
 
+          {draft.problem && draft.problem !== "incompleteLine" && (
+            <FieldError>{validation(draft.problem)}</FieldError>
+          )}
+          {mutation.error && (
+            <FieldError>
+              {apiErrorMessage(mutation.error, te, te("createOrder"))}
+            </FieldError>
+          )}
+        </div>
+        <OrderSummary draft={draft} />
         <div className="col-span-full flex flex-wrap justify-end gap-3 rounded-lg border bg-card p-3">
           <Button
             type="button"
@@ -269,7 +302,10 @@ export default function NewOrderPage() {
           >
             {t("cancel")}
           </Button>
-          <Button type="submit" disabled={mutation.isPending || lines.some((line) => !line.productId)}>
+          <Button
+            type="submit"
+            disabled={mutation.isPending || Boolean(draft.problem)}
+          >
             {mutation.isPending ? t("creating") : t("createOrder")}
           </Button>
         </div>

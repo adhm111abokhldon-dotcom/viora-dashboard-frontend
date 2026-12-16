@@ -18,17 +18,13 @@
     "out": "Out of stock"
   },
   "salesDesk": {
-    "collectionScope": "Delivered orders by creation date",
+    "estimated": "Estimated",
+    "collectionScope": "Delivered orders by creation date · After courier costs",
     "amountMissing": "Amount unavailable",
     "collectionCount": "{count, plural, one {# order} other {# orders}}",
     "unknown": "Unknown",
     "confirmDelivery": "Confirm delivery?",
     "deliverNote": "This finalizes the order. Save any changes before confirming.",
-    "legacy": "Imported order details",
-    "admin": "Administrator password",
-    "setup": "Administrator access for imported orders is not configured on the server.",
-    "denied": "Administrator authorization failed. Check the password and server configuration.",
-    "separate": "Save these changes separately with administrator access.",
     "noDeliveryDate": "Delivery date unknown",
     "keep": "Keep order",
     "periodDue": "Uncollected from this period’s deliveries",
@@ -67,7 +63,7 @@
     "removed": "Deleted order #{id}",
     "search": "Order, name, phone",
     "items": "Products",
-    "amountDue": "To collect · all time",
+    "amountDue": "To collect before courier costs · all time",
     "stockError": "Could not load stock alerts. Retry.",
     "up": "Up",
     "down": "Down"
@@ -188,6 +184,7 @@
     "adPerformance": "Ad performance"
   },
   "common": {
+    "rowNumber": "Row {number}",
     "save": "Save",
     "saving": "Saving...",
     "cancel": "Cancel",
@@ -317,6 +314,7 @@
     "totalOrders": "Total Orders"
   },
   "catalogUI": {
+    "sequence": "No.",
     "clear": "Clear",
     "empty": "No matches",
     "product": "Product",
@@ -654,7 +652,7 @@
       "markDelivered": "Mark as Delivered",
       "cancel": "Cancel Order",
       "confirmCancel": "Cancel this order?",
-      "confirmCancelDescription": "Cancellation restores the reserved stock and cannot be undone.",
+      "confirmCancelDescription": "This order will be excluded from sales, profit and collection totals. Items will return to stock automatically. No refund will be issued. Cancellation cannot be undone.",
       "confirmCancelAction": "Cancel order",
       "noChanges": "No status changes available"
     },
@@ -677,6 +675,8 @@
       "deleting": "Deleting..."
     },
     "edit": {
+      "referenceRequired": "Enter an order ID of up to 24 characters.",
+      "savedItems": "Delivered items (read-only)",
       "removeLine": "Remove item",
       "incompleteLine": "Choose a product and enter a non-negative price for each item.",
       "invalidQuantity": "Use whole quantities of at least one, within available stock plus units reserved for this order.",
@@ -703,6 +703,17 @@
       "status": "Status",
       "profit": "Profit"
     }
+  },
+  "orderSummary": {
+    "title": "Order summary",
+    "subtotal": "Line subtotal",
+    "sales": "Product sales",
+    "cost": "Product cost",
+    "charged": "Delivery charged to customer",
+    "delivery": "Actual delivery cost",
+    "total": "Customer total",
+    "profit": "Estimated profit before ads",
+    "unknown": "Unavailable"
   },
   "orderForm": {
     "addTitle": "New Order",
@@ -1078,10 +1089,25 @@
     "noDataForAccount": "No data for this account"
   },
   "productEditor": {
+    "uploadImages": "Choose images or drop them here",
+    "galleryHint": "The first image is the cover. Select an image to enlarge it.",
+    "imageNumber": "Image {number}",
+    "previewImage": "Enlarge image {number}",
+    "mainImage": "Cover",
+    "makeMain": "Set as cover",
+    "newImage": "New",
+    "earlier": "Move earlier",
+    "later": "Move later",
+    "replaceImage": "Replace",
+    "deleteImage": "Remove image",
+    "resetImages": "Reset images",
+    "pendingImages": "Saving will upload {pending} and remove {removed}. The first image is the cover.",
+    "missingImageId": "Image IDs are missing. Reload the product to edit its images.",
     "title": "Edit product",
     "details": "Product details",
     "name": "Name",
     "brand": "Brand",
+    "availableQuantity": "Available quantity",
     "defaultSalePrice": "Default sale price",
     "shortDescription": "Short description",
     "description": "Description",
@@ -1102,6 +1128,8 @@
   "integration": {
     "activeAds": "Active",
     "inactiveAds": "Inactive",
+    "unknownAdStatus": "Status unknown",
+    "adSpendSinceSync": "Total spend since sync began",
     "adProfit": "Ad-attributed net profit",
     "storeProfit": "Store net profit after ads",
     "cohortDelivered": "Created in period and now delivered",
@@ -1182,6 +1210,7 @@
     "noLinkedOrders": "No linked orders were returned for this period.",
     "searchAds": "Search by ad name or external ID",
     "sortAds": "Sort this page",
+    "sortByNewest": "Newest first",
     "sortByNetProfit": "Sort by net profit",
     "sortBySpend": "Sort by Windsor spend",
     "sortByRevenue": "Sort by product revenue",
@@ -1282,7 +1311,7 @@
     "image": "Image",
     "imageRecord": "Image #{id} · {type} · order {order}",
     "orderEditUnavailableTitle": "Order editing unavailable",
-    "orderEditUnavailable": "Only pending orders can be edited. Delivered and cancelled orders are kept as historical records.",
+    "orderEditUnavailable": "Cancelled orders cannot be edited.",
     "orderInformation": "Order information",
     "orderId": "Order ID",
     "orderTotal": "Customer total (including delivery charged)",

@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/Pagination";
+import { RowNumber } from "@/components/ui/RowNumber";
 import { cn } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { getInventory, getProductPage, type Product } from "@/lib/api";
@@ -65,7 +66,7 @@ export default function ProductsPage() {
   const inventoryById = new Map(stock?.map((item) => [item.id, item]));
   const count = (value?: number) =>
     value == null ? "—" : formatNumber(value, locale);
-  const columns = "md:grid-cols-[minmax(0,2.4fr)_1fr_0.85fr_1fr_5.5rem]";
+  const columns = "md:grid-cols-[3rem_minmax(0,2.4fr)_1fr_0.85fr_1fr_5.5rem]";
 
   return (
     <div className="mx-auto max-w-400 space-y-5">
@@ -144,6 +145,9 @@ export default function ProductsPage() {
                 columns,
               )}
             >
+              <span className="text-center font-semibold text-foreground">
+                {ui("sequence")}
+              </span>
               <span>{ui("product")}</span>
               <span>{ui("price")}</span>
               <span>{ui("quantity")}</span>
@@ -154,7 +158,7 @@ export default function ProductsPage() {
               className="divide-y max-md:border-t"
               aria-busy={query.isFetching}
             >
-              {products.map((product) => {
+              {products.map((product, index) => {
                 const item = inventoryById.get(product.id);
                 const quantity = item?.stockQuantity ?? product.stockQuantity;
                 const empty =
@@ -175,23 +179,32 @@ export default function ProductsPage() {
                       columns,
                     )}
                   >
-                    <div className="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
-                      <ProductThumbnail urls={productImages(product.images)} />
-                      <div className="min-w-0 text-start">
-                        <Link
-                          href={`/products/${product.slug}`}
-                          dir="auto"
-                          className="line-clamp-2 rounded-sm font-semibold wrap-anywhere hover:underline focus-visible:ring-2"
-                          title={product.name}
-                        >
-                          {product.name}
-                        </Link>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                          <span className="truncate">{product.brand}</span>
-                          <bdi>{product.productNumber}</bdi>
-                          {product.isVisible === false && (
-                            <span>{ui("hidden")}</span>
-                          )}
+                    <div className="col-span-2 flex min-w-0 items-center gap-3 md:contents">
+                      <RowNumber
+                        meta={query.data?.meta}
+                        index={index}
+                        className="inline-flex min-w-10 items-center justify-center rounded-md border bg-muted px-1 py-1 text-sm font-bold text-foreground"
+                      />
+                      <div className="flex min-w-0 items-center gap-3">
+                        <ProductThumbnail
+                          urls={productImages(product.images)}
+                        />
+                        <div className="min-w-0 text-start">
+                          <Link
+                            href={`/products/${product.slug}`}
+                            dir="auto"
+                            className="line-clamp-2 rounded-sm font-semibold wrap-anywhere hover:underline focus-visible:ring-2"
+                            title={product.name}
+                          >
+                            {product.name}
+                          </Link>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            <span className="truncate">{product.brand}</span>
+                            <bdi>{product.productNumber}</bdi>
+                            {product.isVisible === false && (
+                              <span>{ui("hidden")}</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>

@@ -158,6 +158,7 @@ export type ProductUpdateInput = {
     brand?: string | null;
     slug?: string;
     defaultSalePrice?: number;
+    stockQuantity?: number;
     shortDescription?: string | null;
     description?: string | null;
     benefits?: string | null;
@@ -279,9 +280,16 @@ export type Order = {
   deliveredAt?: string | null;
 };
 
+export type CollectionSummary = {
+  count: number;
+  amount: string | null;
+  deliveryCostTotal: string | null;
+};
+
 export type OrderListResponse = {
   data: Order[];
   meta: PaginationMeta;
+  collections: Record<"collected" | "uncollected", CollectionSummary>;
 };
 
 export type OrderFilters = {
@@ -312,7 +320,8 @@ export type CreateOrderInput = {
   adId?: number;
 };
 
-export type UpdateOrderInput = Partial<CreateOrderInput> & {
+export type UpdateOrderInput = Partial<Omit<CreateOrderInput, "adId">> & {
+  adId?: number | null;
   status?: OrderStatus;
   isPaymentReceived?: boolean;
 };

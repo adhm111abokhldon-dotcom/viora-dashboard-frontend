@@ -20,6 +20,7 @@ import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/Pagination";
+import { RowNumber } from "@/components/ui/RowNumber";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import OrderActions from "@/components/OrderActions";
@@ -29,10 +30,13 @@ import {
   getAds,
   getOrders,
   getSummaryReport,
+  type CollectionSummary,
   type OrderFilters,
   type OrderStatus,
 } from "@/lib/api";
-import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
+import { formatCurrency, formatDate, formatNumber, formatProfit } from "@/lib/format";
+import { savedSummary } from "@/lib/order-draft";
+import { profitClass } from "@/components/StatCard";
 import { toMetric } from "@/lib/metrics";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -53,28 +57,25 @@ function QueueRoute() {
 function CollectionCard({
   received,
   active,
-  scope,
+  summary,
+  loading,
   onToggle,
 }: {
   received: boolean;
   active: boolean;
-  scope: Pick<OrderFilters, "from" | "to" | "adId" | "search">;
+  summary: CollectionSummary | undefined;
+  loading: boolean;
   onToggle: () => void;
 }) {
   const t = useTranslations("salesDesk");
-  const filters = {
-    ...scope,
-    status: "delivered" as const,
-    isPaymentReceived: received,
-    page: 1,
-    limit: 1,
-  };
-  // meta.total counts every matching order. The API has no matching USD sum yet.
-  const count = useQuery({
-    queryKey: ["orders", filters],
-    queryFn: () => getOrders(filters),
-    select: (result) => result.meta.total,
-  });
+  const locale = useLocale();
+  const gross = toMetric(summary?.amount);
+  const courierCost = toMetric(summary?.deliveryCostTotal);
+  // Display only. Keep the cached customer totals intact for other consumers.
+  const amount =
+    gross === undefined || courierCost === undefined
+      ? undefined
+      : (Math.round(gross * 100) - Math.round(courierCost * 100)) / 100;
   const Icon = received ? CircleCheck : Clock3;
   return (
     <Card
@@ -108,13 +109,25 @@ function CollectionCard({
           </span>
           {t(received ? "paid" : "unpaid")}
         </span>
-        <span className="text-sm text-muted-foreground">
-          {t("amountMissing")}
-        </span>
-        <span className="text-xs font-medium tabular-nums">
-          {count.data !== undefined
-            ? t("collectionCount", { count: count.data })
-            : count.isPending
+        {amount !== undefined ? (
+          <bdi
+            dir="ltr"
+            className={cn(
+              "max-w-full text-xl font-bold tabular-nums wrap-anywhere sm:text-3xl",
+              received ? "text-success" : "text-warning",
+            )}
+          >
+            {amount < 0 ? "−" : ""}{formatCurrency(Math.abs(amount), locale)}
+          </bdi>
+        ) : (
+          <span className="text-sm text-muted-foreground">
+            {loading ? "…" : t("amountMissing")}
+          </span>
+        )}
+        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+          {summary
+            ? t("collectionCount", { count: summary.count })
+            : loading
               ? "…"
               : "—"}
         </span>
@@ -213,7 +226,7 @@ function OrdersQueue({ view }: { view: string }) {
 
   const ui = useTranslations("catalogUI");
   const columns =
-    "xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(5.5rem,0.8fr)_minmax(6rem,0.86fr)_18.5rem]";
+    "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(4.5rem,0.8fr)_minmax(5.5rem,1fr)_minmax(5.5rem,0.95fr)_3.5rem] lg:max-xl:gap-x-2 lg:max-xl:px-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(5.5rem,0.8fr)_minmax(6.5rem,0.9fr)_minmax(6rem,0.86fr)_5rem]";
 
   return (
     <div className="mx-auto max-w-400 space-y-3 sm:space-y-4">
@@ -253,7 +266,8 @@ function OrdersQueue({ view }: { view: string }) {
                 key={String(received)}
                 received={received}
                 active={selected}
-                scope={{ from, to, search: filters.search, adId: filters.adId }}
+                summary={query.data?.collections?.[received ? "collected" : "uncollected"]}
+                loading={query.isPending}
                 onToggle={() => {
                   setStatus("delivered");
                   setPayment(selected ? "" : String(received));
@@ -432,7 +446,7 @@ function OrdersQueue({ view }: { view: string }) {
           <>
             <div
               className={cn(
-                "hidden items-center gap-3 border-y bg-muted px-5 py-3 text-xs font-medium text-muted-foreground xl:grid",
+                "hidden items-center gap-3 border-y bg-muted px-5 py-3 text-xs font-medium text-muted-foreground lg:grid",
                 columns,
               )}
             >
@@ -440,18 +454,24 @@ function OrdersQueue({ view }: { view: string }) {
               <span>{ui("customer")}</span>
               <span>{ui("ad")}</span>
               <span>{t("total")}</span>
+              <span>{ti("profitBeforeAdvertising")}</span>
               <span>{ti("status")}</span>
-              <span>{desk("next")}</span>
+              <span>{op("actions")}</span>
             </div>
             <ul
-              className="divide-y max-xl:border-t"
+              className="divide-y max-lg:border-t"
               aria-busy={query.isFetching}
               inert={query.isPlaceholderData}
             >
-              {query.data.data.map((order) => {
+              {query.data.data.map((order, index) => {
                 const ad =
                   order.ad ?? ads.data?.find((item) => item.id === order.adId);
                 const amount = Number(order.totalAmount);
+                const profitCents =
+                  order.status === "cancelled" || !order.items.length
+                    ? null
+                    : savedSummary(order).profit;
+                const profit = profitCents === null ? undefined : profitCents / 100;
                 const additional = order.items.length - 1;
                 return (
                   <li
@@ -463,12 +483,13 @@ function OrdersQueue({ view }: { view: string }) {
                   >
                     <Link
                       href={`/orders/${order.id}`}
-                      className="group flex min-w-0 items-center gap-3 rounded-md focus-visible:ring-2"
+                      className="group flex min-w-0 items-center gap-3 rounded-md focus-visible:ring-2 lg:max-xl:gap-1.5"
                     >
+                      <RowNumber meta={query.data?.meta} index={index} />
                       <span className="relative shrink-0">
                         <ProductThumbnail
                           urls={order.items.flatMap(orderImages)}
-                          className="size-11"
+                          className="size-11 lg:max-xl:size-9"
                         />
                         {additional > 0 && (
                           <span
@@ -492,7 +513,7 @@ function OrdersQueue({ view }: { view: string }) {
                         </span>
                       </span>
                     </Link>
-                    <div className="min-w-0 max-xl:row-start-2">
+                    <div className="min-w-0 max-lg:row-start-2">
                       <p
                         className="truncate font-medium"
                         title={order.customerName}
@@ -501,15 +522,15 @@ function OrdersQueue({ view }: { view: string }) {
                       </p>
                       <bdi
                         dir="ltr"
-                        className="text-xs tabular-nums text-muted-foreground"
+                        className="block truncate text-xs tabular-nums text-muted-foreground"
                       >
                         {order.phone}
                       </bdi>
                     </div>
                     <div
                       className={cn(
-                        "min-w-0 text-xs max-xl:col-span-full max-xl:row-start-3 xl:text-sm",
-                        !ad && "max-xl:hidden",
+                        "min-w-0 text-xs max-lg:col-span-full max-lg:row-start-4 xl:text-sm",
+                        !ad && "max-lg:hidden",
                       )}
                     >
                       {ad ? (
@@ -523,7 +544,7 @@ function OrdersQueue({ view }: { view: string }) {
                             ti("adDetailsTitle", { id: ad.id })}
                         </Link>
                       ) : (
-                        <span className="hidden text-muted-foreground xl:inline">
+                        <span className="hidden text-muted-foreground lg:inline">
                           —
                         </span>
                       )}
@@ -531,23 +552,34 @@ function OrdersQueue({ view }: { view: string }) {
 
                     <bdi
                       dir="ltr"
-                      className="text-base font-bold tabular-nums max-xl:col-start-2 max-xl:row-start-1 max-xl:justify-self-end xl:justify-self-start xl:text-sm"
+                      className="text-base font-bold tabular-nums max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end lg:justify-self-start lg:text-sm"
                     >
                       {formatCurrency(amount, locale)}
                     </bdi>
-                    <div className="flex flex-col items-end gap-1 max-xl:col-start-2 max-xl:row-start-2 xl:items-start">
+                    <div className="flex flex-wrap items-baseline gap-x-2 max-lg:col-start-1 max-lg:row-start-3 lg:flex-col">
+                      <span className="text-xs text-muted-foreground lg:hidden">
+                        {ti("profitBeforeAdvertising")}
+                      </span>
+                      <bdi dir="ltr" className={profitClass(profit)}>
+                        {formatProfit(profit, locale)}
+                      </bdi>
+                      {order.status === "pending" && profit !== undefined && (
+                        <span className="text-xs text-muted-foreground">{desk("estimated")}</span>
+                      )}
+                    </div>
+                    <div className="flex flex-col items-end gap-1 max-lg:col-start-2 max-lg:row-start-2 lg:items-start">
                       <StatusBadge status={order.status} />
                       <CollectionState order={order} />
                     </div>
-                    <div className="max-xl:col-span-full">
+                    <div className="max-lg:col-start-2 max-lg:row-start-3 max-lg:justify-self-end">
                       <OrderActions
                         order={order}
-                        onChanged={() => {
+                        onChanged={(action) => {
                           const leavesQueue =
-                            order.status === "cancelled" ||
-                            (order.status === "pending"
-                              ? Boolean(status)
-                              : Boolean(payment));
+                            action === "delete" ||
+                            (action === "collection"
+                              ? Boolean(payment)
+                              : Boolean(status));
                           if (
                             leavesQueue &&
                             page > 1 &&

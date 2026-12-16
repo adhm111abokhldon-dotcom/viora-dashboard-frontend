@@ -7,7 +7,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormInput } from "@/components/SearchChoice";
-import { ProductThumbnail, productImages } from "@/components/ProductThumbnail";
+import ProductGalleryEditor from "@/components/ProductGalleryEditor";
+import {
+  galleryChanges,
+  savedGallery,
+  type GalleryImage,
+} from "@/lib/product-gallery";
 import PageHeader from "@/components/PageHeader";
 import type { Product, ProductUpdateInput } from "@/lib/api";
 import { updateProduct } from "@/lib/api";
@@ -20,8 +25,13 @@ export default function EditProductForm({ product }: { product: Product }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const toast = useAppToast();
-  const [files, setFiles] = useState<File[]>([]);
+  const [original] = useState(() => savedGallery(product.images));
+  const [images, setImages] = useState<GalleryImage[]>(original);
+  const { files, images: imageUpdates } = galleryChanges(original, images);
+  const changed = Object.keys(imageUpdates).length > 0;
   const [name, setName] = useState(product.name);
+  const [editedQuantity, setEditedQuantity] = useState<string>();
+  const stockQuantity = editedQuantity ?? String(product.stockQuantity ?? "");
   const [brand, setBrand] = useState(product.brand ?? "");
   const [defaultSalePrice, setDefaultSalePrice] = useState(
     String(product.defaultSalePrice),
@@ -42,53 +52,29 @@ export default function EditProductForm({ product }: { product: Product }) {
   const [isVisible, setIsVisible] = useState(product.isVisible ?? false);
 
   const mutation = useMutation({
-    mutationFn: (input: {
-      data: ProductUpdateInput;
-      files: File[];
-    }) => updateProduct(product.slug, input.data, input.files),
+    mutationFn: (input: { data: ProductUpdateInput; files: File[] }) =>
+      updateProduct(product.slug, input.data, input.files),
     onSuccess: async () => {
       toast.success("productUpdated");
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["inventory"], exact: true }),
         queryClient.invalidateQueries({ queryKey: ["products"] }),
         queryClient.invalidateQueries({ queryKey: ["product", product.slug] }),
+        ...(changed
+          ? [
+              queryClient.invalidateQueries({ queryKey: ["orders"] }),
+              queryClient.invalidateQueries({ queryKey: ["order"] }),
+            ]
+          : []),
       ]);
       router.push("/products");
     },
     onError: (error) => toast.error(error, "updateProduct"),
   });
 
-  function handleFilesChange(fileList: FileList | null) {
-    const selected = Array.from(fileList ?? []);
-    if (selected.length > 10) {
-      toast.error(new Error(t("maxFiles")), "updateProduct");
-      setFiles([]);
-      return;
-    }
-    if (
-      selected.some(
-        (file) =>
-          file.size > 5 * 1024 * 1024 ||
-          !["image/jpeg", "image/png", "image/webp"].includes(file.type),
-      )
-    ) {
-      toast.error(new Error(t("invalidImage")), "updateProduct");
-      setFiles([]);
-      return;
-    }
-    setFiles(selected);
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const imageUpdates: NonNullable<ProductUpdateInput["images"]> = {};
-    if (files.length) {
-      imageUpdates.additions = files.map((_, fileIndex) => ({
-        fileIndex,
-        type: "detail",
-        sortOrder: product.images.length + fileIndex,
-      }));
-    }
-
+    if (mutation.isPending) return;
     mutation.mutate({
       files,
       data: {
@@ -96,6 +82,9 @@ export default function EditProductForm({ product }: { product: Product }) {
           name: name.trim(),
           brand: brand.trim() || null,
           defaultSalePrice: Number(defaultSalePrice),
+          ...(editedQuantity !== undefined
+            ? { stockQuantity: Number(stockQuantity) }
+            : {}),
           shortDescription: shortDescription.trim() || null,
           description: description.trim() || null,
           benefits: benefits.trim() || null,
@@ -105,7 +94,7 @@ export default function EditProductForm({ product }: { product: Product }) {
           sizeUnit: sizeUnit.trim() || null,
           isVisible,
         },
-        ...(Object.keys(imageUpdates).length ? { images: imageUpdates } : {}),
+        ...(changed ? { images: imageUpdates } : {}),
       },
     });
   }
@@ -140,23 +129,44 @@ export default function EditProductForm({ product }: { product: Product }) {
   return (
     <div className="space-y-6">
       <PageHeader title={t("title")} description={product.name} />
-      <form className="space-y-6" onSubmit={handleSubmit}>
+      <form
+        className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
+        onSubmit={handleSubmit}
+      >
         <Card>
           <CardHeader>
             <CardTitle>{t("details")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             {fields.map((field) => (
-              <FormInput key={field.label} label={field.label}
-                  type={field.type ?? "text"}
-                  min={field.type === "number" ? "0" : undefined}
-                  step={field.label === t("defaultSalePrice") ? "0.01" : undefined}
-                  value={field.value}
-                  onChange={(event) => field.setter(event.target.value)}
-                  required={field.label === t("name") || field.label === t("defaultSalePrice")}
-                  disabled={mutation.isPending}
-                />
+              <FormInput
+                key={field.label}
+                label={field.label}
+                type={field.type ?? "text"}
+                min={field.type === "number" ? "0" : undefined}
+                step={
+                  field.label === t("defaultSalePrice") ? "0.01" : undefined
+                }
+                value={field.value}
+                onChange={(event) => field.setter(event.target.value)}
+                required={
+                  field.label === t("name") ||
+                  field.label === t("defaultSalePrice")
+                }
+                disabled={mutation.isPending}
+              />
             ))}
+            <FormInput
+              label={t("availableQuantity")}
+              type="number"
+              min="0"
+              max="2147483647"
+              step="1"
+              required
+              value={stockQuantity}
+              onChange={(event) => setEditedQuantity(event.target.value)}
+              disabled={mutation.isPending}
+            />
             <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
               <input
                 type="checkbox"
@@ -169,32 +179,15 @@ export default function EditProductForm({ product }: { product: Product }) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("images")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-3">
-              {productImages(product.images).map((url, index) => (
-                <a key={index} href={url} target="_blank" rel="noreferrer" aria-label={t("existingImage") + " " + (index + 1)}>
-                  <ProductThumbnail urls={[url]} className="size-20" />
-                </a>
-              ))}
-            </div>
-            <FormInput label={t("addImages")}
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(event) => handleFilesChange(event.target.files)}
-                disabled={mutation.isPending}
-              />
-              <span className="block text-xs font-normal text-muted-foreground">
-                {t("imageHint")}
-              </span>
-          </CardContent>
-        </Card>
+        <ProductGalleryEditor
+          images={images}
+          onChange={setImages}
+          disabled={mutation.isPending}
+          removed={imageUpdates.deleteIds?.length ?? 0}
+          reset={changed ? () => setImages(original) : undefined}
+        />
 
-        <div className="flex justify-end gap-3">
+        <div className="col-span-full flex justify-end gap-3">
           <Button
             type="button"
             variant="outline"

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useReportRange } from "@/hooks/use-report-range";
 import { PeriodControl } from "@/components/PeriodControl";
 import { FilterSelect } from "@/components/FilterSelect";
+import { AdStatus } from "@/components/AdStatus";
 import { Pagination } from "@/components/ui/Pagination";
+import { RowNumber } from "@/components/ui/RowNumber";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -58,13 +60,10 @@ import { formatCurrency, formatNumber, type AppLocale } from "@/lib/format";
 import { useAppToast } from "@/lib/toast";
 
 type JsonRecord = Record<string, JsonValue>;
-type SortKey = "spend" | "costPerDelivered" | "netProfit";
+type SortKey = "newest" | "spend" | "costPerDelivered" | "netProfit";
 
-type AdRow = {
-  id: number;
-  adName?: string | null;
-  campaignName?: string | null;
-  externalAdId?: string | null;
+type AdRow = Ad & {
+  chronologicalIndex: number;
   performance?: JsonValue;
 };
 
@@ -113,14 +112,14 @@ function buildAdRows(
 
   const names = new Map(ads?.map((ad) => [ad.id, ad]));
 
-  for (const entry of performance ?? []) {
+  for (const [chronologicalIndex, entry] of (performance ?? []).entries()) {
     const id = readAdId(entry);
 
     if (id === undefined) {
       continue;
     }
 
-    const row: AdRow = { ...names.get(id), id };
+    const row: AdRow = { ...names.get(id), id, chronologicalIndex };
     row.performance = entry;
 
     const record = asRecord(entry);
@@ -207,7 +206,7 @@ export default function AdvertisingOverview() {
     }, 300);
     return () => clearTimeout(timer);
   }, [searchText]);
-  const [sortKey, setSortKey] = useState<SortKey>("netProfit");
+  const [sortKey, setSortKey] = useState<SortKey>("newest");
   const [syncOpen, setSyncOpen] = useState(false);
 
   const [campaignsView, setCampaignsView] = useState(false);
@@ -270,6 +269,7 @@ export default function AdvertisingOverview() {
   );
 
   const visibleRows = useMemo(() => {
+    if (sortKey === "newest") return adRows;
     const filtered = [...adRows];
     const valueForRow = (row: AdRow) =>
       sortKey === "spend"
@@ -420,6 +420,7 @@ export default function AdvertisingOverview() {
             value={sortKey}
             onChange={setSortKey}
             options={[
+              { value: "newest", label: ti("sortByNewest") },
               { value: "netProfit", label: ti("sortByNetProfit") },
               { value: "spend", label: ti("sortBySpend") },
               {
@@ -611,10 +612,11 @@ export default function AdvertisingOverview() {
                 )}
 
                 <div className="hidden overflow-x-auto md:block">
-                  <Table className="table-fixed tabular-nums [&_th]:whitespace-normal [&_th]:py-3 [&_th:not(:first-child)]:text-end [&_td:not(:first-child)]:text-end [&_td]:py-4">
+                  <Table className="table-fixed tabular-nums [&_th]:whitespace-normal [&_th]:py-3 [&_th:nth-child(n+3)]:text-end [&_td:nth-child(n+3)]:text-end [&_td]:py-4">
                     <TableHeader>
                       <TableRow className="hover:bg-text-sidebar-accent-foreground">
-                        <TableHead className="w-[35%]">{ui("ads")}</TableHead>
+                        <TableHead className="w-16">#</TableHead>
+                        <TableHead className="w-[31%]">{ui("ads")}</TableHead>
                         <TableHead>{ui("spend")}</TableHead>
                         <TableHead>{ti("linkedOrders")}</TableHead>
                         <TableHead>{ui("delivered")}</TableHead>
@@ -635,14 +637,18 @@ export default function AdvertisingOverview() {
                         return (
                           <TableRow key={row.id}>
                             <TableCell>
+                              <RowNumber meta={meta} index={row.chronologicalIndex} />
+                            </TableCell>
+                            <TableCell className="whitespace-normal">
                               <Link
                                 href={`/advertising/${row.id}`}
-                                className="block whitespace-normal wrap-anywhere font-semibold text-primary hover:underline"
+                                className="me-2 whitespace-normal wrap-anywhere font-semibold text-primary hover:underline"
                               >
                                 {row.adName ||
                                   row.externalAdId ||
                                   ti("adRecord")}
                               </Link>
+                              <AdStatus ad={row} />
 
                               <p className="text-xs text-muted-foreground whitespace-normal wrap-anywhere">
                                 {row.campaignName ||
@@ -678,7 +684,7 @@ export default function AdvertisingOverview() {
 
                 {/* Mobile layout */}
                 <div className="space-y-2 md:hidden">
-                  {visibleRows.map((row) => {
+                {visibleRows.map((row) => {
                     const netProfit = metricNumber(
                       readMetric(row.performance, "netProfitAfterAdvertising"),
                     );
@@ -687,15 +693,17 @@ export default function AdvertisingOverview() {
                       <Card key={row.id} className="py-0">
                         <CardContent className="space-y-3 p-3">
                           <div className="flex items-start justify-between gap-3">
-                            <div>
+                            <div className="min-w-0">
+                              <RowNumber meta={meta} index={row.chronologicalIndex} />{" "}
                               <Link
                                 href={`/advertising/${row.id}`}
-                                className="font-semibold text-primary hover:underline wrap-anywhere"
+                                className="me-2 font-semibold text-primary hover:underline wrap-anywhere"
                               >
                                 {row.adName ||
                                   row.externalAdId ||
                                   ti("adRecord")}
                               </Link>
+                              <AdStatus ad={row} />
 
                               <p className="text-xs text-muted-foreground whitespace-normal wrap-anywhere">
                                 {row.campaignName ||

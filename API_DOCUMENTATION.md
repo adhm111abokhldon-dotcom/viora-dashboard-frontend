@@ -324,7 +324,8 @@ The item validation rules are the same as order creation.
 Business rules
 
 - Cancelled orders cannot be modified.
-- Delivered orders have additional restrictions on editable fields.
+- Delivered orders accept customerName, phone, address, orderId (up to 24 characters) and adId (null to unlink). Send isPaymentReceived separately.
+- Imported orders use the same endpoint. Their external orderId is editable. Import keys remain fixed.
 - Inventory is reconciled when order items change.
 
 PATCH /orders/:id/deliver
@@ -345,7 +346,7 @@ Response: Updated order.
 
 PATCH /orders/:id/cancel
 
-Cancel a pending order.
+Cancel a pending or delivered order.
 
 Example
 
@@ -353,7 +354,7 @@ PATCH /api/orders/1/cancel
 
 Rules
 
-- Only pending orders can be cancelled.
+- Pending and delivered orders can be cancelled.
 - Restores the reserved product stock.
 - Repeated cancellation of an already cancelled order is handled without repeating the stock restoration.
 

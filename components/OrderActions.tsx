@@ -39,7 +39,7 @@ export default function OrderActions({
 }: {
   order: Order;
   detail?: boolean;
-  onChanged?: () => void;
+  onChanged?: (action: "cancel" | "deliver" | "collection" | "delete") => void;
 }) {
   const mutation = useOrderStatusMutation();
   const router = useRouter();
@@ -55,9 +55,7 @@ export default function OrderActions({
   const { id, status, isPaymentReceived: paid } = order;
   const pending = status === "pending";
   const delivered = status === "delivered";
-  const editable =
-    pending || !!order.legacyMongoId || (delivered && paid != null);
-  const collect = delivered && paid != null;
+  const editable = pending || delivered;
   const editLink = <Link href={"/orders/" + id + "/edit"} />;
   const delivery = confirm === "deliver";
   const deleting = confirm === "delete";
@@ -68,57 +66,23 @@ export default function OrderActions({
       {
         onSuccess: () => {
           setConfirm(null);
-          onChanged?.();
+          onChanged?.(confirm);
           if (deleting && detail) router.replace("/orders");
         },
       },
     );
   };
   const toggle = () => {
-    if (!busy && collect)
+    if (!busy && delivered)
       mutation.mutate(
         { id, action: "collection", received: !paid },
-        { onSuccess: onChanged },
+        { onSuccess: () => onChanged?.("collection") },
       );
   };
   const label = t("aria", { id: order.orderNumber ?? String(id) });
   const collectionText = t(paid ? "undoCollection" : "collect");
   return (
-    <div
-      role="group"
-      aria-label={label}
-      aria-busy={busy}
-      className="flex items-center gap-2 max-xl:[&>button]:h-10 max-xl:[&>:first-child]:flex-1"
-    >
-      {pending ? (
-        <Button disabled={busy} onClick={() => setConfirm("deliver")}>
-          <CheckCircle2 />
-          {t("markDelivered")}
-        </Button>
-      ) : collect ? (
-        <Button
-          disabled={busy}
-          variant={paid ? "outline" : "default"}
-          onClick={toggle}
-        >
-          <Wallet />
-          {collectionText}
-        </Button>
-      ) : status === "cancelled" ? (
-        <Button
-          variant="destructive"
-          disabled={busy}
-          onClick={() => setConfirm("delete")}
-        >
-          <Trash2 />
-          {op("delete")}
-        </Button>
-      ) : editable ? (
-        <Button render={editLink}>
-          <Pencil />
-          {t("edit")}
-        </Button>
-      ) : null}
+    <div role="group" aria-label={label} aria-busy={busy}>
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={busy}
@@ -149,13 +113,13 @@ export default function OrderActions({
               {t("markDelivered")}
             </DropdownMenuItem>
           )}
-          {collect && (
+          {delivered && (
             <DropdownMenuItem onClick={toggle}>
               <Wallet />
               {collectionText}
             </DropdownMenuItem>
           )}
-          {pending && (
+          {(pending || delivered) && (
             <DropdownMenuItem
               variant="destructive"
               onClick={() => setConfirm("cancel")}

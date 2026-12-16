@@ -101,7 +101,7 @@ export default function OrderDetailPage() {
               {money(orderTotal)}
             </bdi>
           </div>
-          <div className="max-xl:w-full xl:border-s xl:ps-5">
+          <div className="ms-auto">
             <OrderActions order={order} detail />
           </div>
         </div>

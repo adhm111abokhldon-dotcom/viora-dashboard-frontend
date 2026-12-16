@@ -94,7 +94,7 @@ Internal numeric id. Returns the order entity relation data above.
 
 ### `PATCH /api/orders/:id`
 
-Supports customer/address/payment/ad/items/delivery fields and `status`. Pending orders may be edited and may transition to delivered/cancelled. Delivered orders may only update `isPaymentReceived`. Cancelled orders cannot be modified.
+Supports customer/address/payment/ad/items/delivery fields and `status`. Pending orders may be edited and may transition to delivered/cancelled. Delivered orders accept customerName, phone, address, orderId and adId, or a separate payment-only patch. Use the cancellation endpoint for cancellation. Cancelled orders cannot be modified.
 
 Changing items reconciles stock and snapshots. Cancelling restores stock. Updating delivery fields recalculates `totalAmount` from product sales plus charged delivery; actual delivery cost remains separate.
 

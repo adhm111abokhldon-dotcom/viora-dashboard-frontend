@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/Pagination";
+import { RowNumber } from "@/components/ui/RowNumber";
 import {
   Table,
   TableBody,
@@ -229,10 +230,11 @@ export default function PurchasesPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {query.data.data.map((purchase) => (
+                    {query.data.data.map((purchase, index) => (
                       <TableRow key={purchase.id}>
                         <TableCell>
                           <div className="flex items-center gap-3">
+                            <RowNumber meta={query.data?.meta} index={index} />
                             <ProductThumbnail
                               urls={images(purchase.items)}
                               className="size-10"
@@ -301,9 +303,10 @@ export default function PurchasesPage() {
                 </Table>
               </div>
               <div className="space-y-3 md:hidden">
-                {query.data.data.map((purchase) => (
+                {query.data.data.map((purchase, index) => (
                   <div key={purchase.id} className="border-b py-3">
                     <div className="flex items-start justify-between gap-3">
+                      <RowNumber meta={query.data?.meta} index={index} />
                       <ProductThumbnail
                         urls={images(purchase.items)}
                         className="size-10"
