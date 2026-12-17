@@ -16,9 +16,8 @@ export type ToastMessageKey =
   | "orderCancelled"
   | "productUpdated"
   | "windsorSyncDone"
-  | "purchaseCreated"
-  | "purchaseUpdated"
-  | "purchaseDeleted";
+  | "productCreated"
+  | "productDeleted";
 
 /**
  * Single entry point for mutation feedback.

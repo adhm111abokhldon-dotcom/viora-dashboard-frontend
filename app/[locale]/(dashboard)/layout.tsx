@@ -141,50 +141,6 @@ function getBreadcrumbs(pathname: string, t: ReturnType<typeof useTranslations<"
     return breadcrumbs;
   }
 
-  if (pathname === "/purchases") {
-    breadcrumbs.push({
-      key: "purchases",
-      label: t("purchases"),
-      href: "/purchases",
-    });
-
-    return breadcrumbs;
-  }
-
-  if (pathname === "/purchases/add-purchase") {
-    breadcrumbs.push(
-      {
-        key: "purchases",
-        label: t("purchases"),
-        href: "/purchases",
-      },
-      {
-        key: "add-purchase",
-        label: t("addPurchase"),
-        href: "",
-      },
-    );
-
-    return breadcrumbs;
-  }
-
-  if (/^\/purchases\/[^/]+(?:\/edit)?$/.test(pathname)) {
-    breadcrumbs.push(
-      {
-        key: "purchases",
-        label: t("purchases"),
-        href: "/purchases",
-      },
-      {
-        key: "purchase-detail",
-        label: t("purchaseDetail"),
-        href: "",
-      },
-    );
-
-    return breadcrumbs;
-  }
-
   if (pathname === "/orders/add-order") {
     breadcrumbs.push(
       {

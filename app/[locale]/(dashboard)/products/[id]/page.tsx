@@ -1,4 +1,5 @@
 "use client";
+import StorefrontFields from "@/components/StorefrontFields";
 
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -114,24 +115,6 @@ export default function ProductDetailPage() {
                 value={`${formatNumber(product.size, locale as "en" | "ar")} ${product.sizeUnit ?? ""}`.trim()}
               />
             )}
-            {product.shortDescription && (
-              <Detail
-                label={ti("shortDescription")}
-                value={product.shortDescription}
-              />
-            )}
-            {product.description && (
-              <Detail label={ti("description")} value={product.description} />
-            )}
-            {product.benefits && (
-              <Detail label={ti("benefits")} value={product.benefits} />
-            )}
-            {product.ingredients && (
-              <Detail label={ti("ingredients")} value={product.ingredients} />
-            )}
-            {product.howToUse && (
-              <Detail label={ti("howToUse")} value={product.howToUse} />
-            )}
           </CardContent>
         </Card>
         <Card className="shadow-none">
@@ -162,6 +145,7 @@ export default function ProductDetailPage() {
           </CardContent>
         </Card>
       </div>
+      <StorefrontFields value={product} />
     </div>
   );
 }

@@ -27,16 +27,8 @@ export function invalidateOrder(
   return refresh(client, keys);
 }
 
-export function invalidatePurchase(
-  client: QueryClient,
-  ...[change, id]: [change: "create"] | [change: "edit" | "delete", id: number]
-) {
-  const keys: QueryKey[] = [["purchases"], ...stockKeys];
-  if (change === "edit") keys.push(["purchase", id]);
-  if (change === "delete") {
-    // The detail view stays mounted until navigation. Do not refetch a deleted invoice.
-    client.removeQueries({ queryKey: ["purchase", id], exact: true });
-  }
-  // Existing order costs are snapshots, independent of later invoice changes.
+export function invalidateProducts(client: QueryClient, imagesChanged = false) {
+  const keys: QueryKey[] = [...stockKeys];
+  if (imagesChanged) keys.push(["orders"], ["order"]);
   return refresh(client, keys);
 }

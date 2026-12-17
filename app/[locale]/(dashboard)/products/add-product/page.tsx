@@ -1,6 +1,5 @@
-import { getLocale } from "next-intl/server";
-import { redirect } from "@/i18n/navigation";
+import EditProductForm from "@/components/EditProductForm";
 
-export default async function AddProductPage() {
-  redirect({ href: "/purchases/add-purchase", locale: await getLocale() });
+export default function AddProductPage() {
+  return <EditProductForm />;
 }

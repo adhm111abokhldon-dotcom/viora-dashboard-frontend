@@ -1,6 +1,6 @@
 # Backend API Reference
 
-Verified against the `viora-store-backend` default branch commit `14c1198a` (2026-12-09).
+Product and inventory contracts follow the direct product workflow on dev.
 
 ## API overview
 
@@ -10,7 +10,7 @@ Verified against the `viora-store-backend` default branch commit `14c1198a` (202
 - CORS is configured for `http://localhost:3000`.
 - No authentication guard or public auth module is implemented.
 - Global `ValidationPipe`: `whitelist: true`, `forbidNonWhitelisted: true`.
-- PostgreSQL and TypeORM; migrations run at startup and `synchronize` is disabled.
+- PostgreSQL and TypeORM; migration startup depends on the environment and `synchronize` is disabled.
 - JSON is the normal response format. Validation failures are Nest-style objects or validation arrays. Network and 5xx errors must be handled by the frontend.
 - Paginated list responses use:
 
@@ -23,41 +23,37 @@ Verified against the `viora-store-backend` default branch commit `14c1198a` (202
 
 ## Products
 
-### `GET /api/products`
+All paths below include the API prefix. Product reads cover active products only.
 
-Query: `search`, `name` (alias for `search`), `brand`, `isAvailable=true|false`, `isVisible=true|false`, `page` (default 1), `limit` (default 20, maximum 100).
+- `GET /api/products` returns `{data,meta}` with admin fields. Filters are `search` (alias `name`), `brand`, `isAvailable`, `isVisible`, `stockStatus`, `page` (1) and `limit` (20, maximum 100). Search matches name, product number, brand or description. Use `in_stock` for more than 10 units, `low_stock` for 1–10 or `out_of_stock` for zero.
+- `GET /api/inventory/summary` returns e.g. `{"products":6,"units":20,"lowStock":2,"outOfStock":3,"stockValue":"125.50"}`. The decimal string `stockValue` sums current unit cost times available quantity across all non-archived products, including hidden products. Search, stock filters and pagination do not affect this summary. Empty inventory returns `"0.00"`.
+- `GET /api/products/search?name=serum` returns an array of admin products. An empty query returns an empty array. `GET /api/products/:slug` returns one admin product.
+- `GET /api/products/storefront` and `GET /api/products/storefront/:slug` only show visible products. Images are URL strings. Internal stock, cost and visibility are omitted.
 
-Returns public product records with `data` and `meta`. Public serialization includes id, name, productNumber, brand, slug, defaultSalePrice, isAvailable, descriptions, size fields, URL strings in `images`, createdAt, and updatedAt. It does **not** expose costPrice, stockQuantity, or isVisible.
+### Create and update
 
-### `GET /api/products/search?name=...`
+`POST /api/products` returns 201. `PATCH /api/products/:slug` returns 200. Both use multipart/form-data with one `data` field containing a JSON string and optional repeated `files` entries. Example creation with one image
 
-Returns an array of public product records. An empty name returns `[]`.
+```json
+{"product":{"name":"Rose Serum","costPrice":4.75,"defaultSalePrice":12.5,"stockQuantity":8,"isVisible":false},"images":{"additions":[{"fileIndex":0,"type":"main","sortOrder":0}]}}
+```
 
-### `GET /api/products/:slug`
+- Creation requires nonblank `name` (up to 150 characters), `costPrice` and `defaultSalePrice` (JSON numbers from 0 through 99999999.99 with up to two decimal places), and `stockQuantity` (integer from 0 through 2147483647). The server assigns `PRD-<id>` and a unique slug, reserving archived slugs too. Do not send productNumber, slug, archivedAt or isAvailable on create.
+- Optional fields include `isVisible` (boolean, initially false) and nullable `brand` (100 characters), `shortDescription`, `description`, `benefits`, `ingredients`, `howToUse`, `size` (nonnegative number with up to two decimals) and `sizeUnit` (10 characters). Visibility is independent of availability. Positive active stock enables ordering.
+- On PATCH, send a `product` object and omit unchanged fields. For example `{"product":{"costPrice":5.25,"stockQuantity":6}}` sets the absolute available quantity. Only changes in stock create signed `manual_adjustment` movements, including positive opening stock. Retained order lines keep their recorded costs. A PATCH may set a unique lowercase alphanumeric slug with single hyphen separators, up to 180 characters. The slugs `search`, `storefront` and `add-product` are reserved.
+- Images are optional. Each new file needs one `images.additions` entry with its unique zero-based `fileIndex`, `type` (main, detail or feedback) and optional nonnegative integer `sortOrder` (default 0). Maximum 10 JPEG, PNG or WebP uploads per request, 5 MiB each. To edit existing images, use `images.updates` with image ID and optional type and sortOrder, or `images.deleteIds` for removal. Example gallery patch with no uploads is `{"product":{},"images":{"updates":[{"id":31,"sortOrder":0,"type":"main"}],"deleteIds":[32]}}`.
 
-Returns one public product only when `isVisible=true`. It does not return the backend entity's costPrice, stockQuantity, or isVisible fields.
+Both writes return the admin product directly. Example selected response fields
 
-### `PATCH /api/products/:slug`
+```json
+{"id":17,"productNumber":"PRD-17","slug":"rose-serum","name":"Rose Serum","costPrice":"4.75","defaultSalePrice":"12.50","stockQuantity":8,"isAvailable":true,"isVisible":false,"images":[{"id":31,"productId":17,"url":"https://example.org/rose.webp","publicId":"rose","type":"main","sortOrder":0}]}
+```
 
-Multipart form fields:
+### Archive
 
-- `data`: JSON string matching `ProductUpdateRequestDto`.
-- `files`: up to 10 multipart image files, 5 MB each; JPG, PNG, or WEBP.
+`DELETE /api/products/:slug` takes no body. Success and retries return 200 with `{"id":17,"archived":true}`. A pending order blocks archival with 409. The server checks for pending lines under the same product lock used for reservations. Archived products retain identity, stock, images, movements and historical order links. A delivered cancellation can return stock once without making an archived product active or available.
 
-`product` is required:
-
-- `name`: string, max 150.
-- `brand`: string or null, max 100.
-- `slug`: string or string? The update DTO accepts it but the service does not apply it.
-- `defaultSalePrice`: number, max 2 decimal places, >= 0.
-- descriptions and text fields: strings or null.
-- `size`: number or null, max 2 decimal places, >= 0.
-- `sizeUnit`: string or null, max 10.
-- `isVisible`: boolean.
-
-`images` may contain `deleteIds`, `updates`, and `additions`. Existing image IDs/types/sort order are not returned by public serialization, so frontend delete/update operations are currently blocked.
-
-No product create or delete route is implemented in this backend.
+Invalid fields return 400, missing or inactive resources return 404 and unique-key races can return 409. Nest error `message` can be text or an array. Refresh catalog, product details and inventory after successful writes. The Purchases API is retired. Historical invoice data and purchase movements are preserved.
 
 ## Orders
 
@@ -108,63 +104,9 @@ Only pending or cancelled? A second cancellation is a no-op. Pending cancellatio
 
 No order delete route exists.
 
-## Purchases
-
-### `POST /api/purchases`
-
-Multipart form:
-
-- `data`: JSON string.
-- `invoice`: optional JPG/PNG/WEBP file, 5 MB.
-
-Data:
-
-```json
-{
-  "supplierName": "Supplier",
-  "purchaseDate": "2026-12-09",
-  "notes": "Optional",
-  "deliveryCost": 12.5,
-  "items": [
-    { "productId": 10, "quantity": 5, "unitCost": 8.25 },
-    {
-      "newProduct": {
-        "name": "New Product",
-        "brand": "Brand",
-        "defaultSalePrice": 20
-      },
-      "quantity": 3,
-      "unitCost": 7
-    }
-  ]
-}
-```
-
-Each item requires exactly one of `productId` or `newProduct`. Quantity and unit cost constraints are positive integer/number with up to 2 decimals. Existing products have cost updated and stock increased. New products start unavailable/hidden with zero stock.
-
-### `GET /api/purchases`
-
-Query: `page`, `limit` (1-100), `search`, `from`, `to`, `supplier`, `productId`.
-
-Response contains purchaseNumber, supplierName, purchaseDate, notes, productsCost, deliveryCost, totalCost, invoiceImageUrl, invoicePublicId, referenceNumber, items with product relations, and timestamps.
-
-### `GET /api/purchases/:id`
-
-Numeric id, purchase with item and product relations.
-
-### `PATCH /api/purchases/:id`
-
-JSON body uses `CreatePurchaseDto` shape. Editing is rejected if it includes `newProduct`. Existing purchase stock is reversed and reapplied for the submitted items. Invoice upload is not supported on edit.
-
-### `DELETE /api/purchases/:id`
-
-Removes stock for each item, removes item records, and deletes the purchase.
-
 ## Inventory
 
-### `GET /api/inventory`
-
-Returns `{}`. No movement history, stock adjustment, or inventory analytics operation is implemented. Stock changes occur internally during purchase create/edit/delete and order create/update/deliver/cancel.
+Active stock and alerts use `GET /api/inventory`. Paginated historical movements use `GET /api/inventory/movements?productId=17&page=1&limit=20`, including archived products. The movement type `purchase` remains supported for old records.
 
 ## Ads
 
@@ -231,7 +173,7 @@ get("/api/products?page=1&limit=20&search=bear");
 patch("/api/products/bear-slug", multipartData);
 post("/api/orders", jsonBody);
 patch("/api/orders/42/cancel", noBody);
-post("/api/purchases", multipartData);
+post("/api/products", multipartData);
 get("/api/inventory");
 post("/api/ads/sync", noBody);
 get("/api/advertising-performance/3?range=last-30-days&page=1&limit=50");

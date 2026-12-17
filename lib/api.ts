@@ -1,5 +1,6 @@
+import type { StoreMetadata } from "./product-storefront";
 const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api"
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:10000/api"
 ).replace(/\/+$/, "");
 
 export class ApiError extends Error {
@@ -117,7 +118,7 @@ export type ProductImage = {
   sortOrder?: number;
 };
 
-export type Product = {
+export type Product = StoreMetadata & {
   id: number;
   name: string;
   productNumber?: string | null;
@@ -144,6 +145,7 @@ export type ProductListResponse = {
 };
 
 export type ProductFilters = {
+  stockStatus?: InventoryStockStatus;
   page?: number;
   limit?: number;
   search?: string;
@@ -153,10 +155,11 @@ export type ProductFilters = {
 };
 
 export type ProductUpdateInput = {
-  product: {
+  product: StoreMetadata & {
     name?: string;
     brand?: string | null;
     slug?: string;
+    costPrice?: number;
     defaultSalePrice?: number;
     stockQuantity?: number;
     shortDescription?: string | null;
@@ -192,6 +195,7 @@ export async function getProductPage(
       limit: filters.limit,
       search: filters.search,
       brand: filters.brand,
+      stockStatus: filters.stockStatus,
       isAvailable:
         filters.isAvailable === undefined
           ? undefined
@@ -227,8 +231,24 @@ export async function getProductBySlug(slug: string): Promise<Product> {
   return request<Product>(`/products/${encodeURIComponent(slug)}`);
 }
 
-export async function updateProduct(
-  slug: string,
+export type ProductCreateInput = ProductUpdateInput & {
+  product: { name: string; costPrice: number; defaultSalePrice: number; stockQuantity: number; slug?: never };
+};
+
+export function createProduct(input: ProductCreateInput, files: File[] = []) {
+  return saveProduct(null, input, files);
+}
+
+export function updateProduct(slug: string, input: ProductUpdateInput, files: File[] = []) {
+  return saveProduct(slug, input, files);
+}
+
+export function deleteProduct(slug: string) {
+  return request<{id: number; archived: true}>(`/products/${encodeURIComponent(slug)}`, { method: "DELETE" });
+}
+
+async function saveProduct(
+  slug: string | null,
   input: ProductUpdateInput,
   files: File[] = [],
 ): Promise<Product> {
@@ -240,8 +260,8 @@ export async function updateProduct(
   for (const file of files) {
     body.append("files", file);
   }
-  return request<Product>(`/products/${encodeURIComponent(slug)}`, {
-    method: "PATCH",
+  return request<Product>(slug === null ? "/products" : `/products/${encodeURIComponent(slug)}`, {
+    method: slug === null ? "POST" : "PATCH",
     body,
   });
 }
@@ -384,121 +404,6 @@ export async function restoreOrder(id: number) {
 
 export async function cancelOrder(id: number): Promise<Order> {
   return request<Order>(`/orders/${id}/cancel`, { method: "PATCH" });
-}
-
-export type PurchaseItem = {
-  id?: number;
-  productId: number;
-  quantity: number;
-  unitCost: number | string;
-  product?: { name: string } | null;
-};
-
-export type Purchase = {
-  id: number;
-  purchaseNumber?: string | null;
-  supplierName: string;
-  purchaseDate: string;
-  notes?: string | null;
-  productsCost?: number | string;
-  deliveryCost: number | string;
-  totalCost?: number | string;
-  invoiceImageUrl?: string | null;
-  invoice?: string | null;
-  items: PurchaseItem[];
-  createdAt?: string;
-};
-
-export type PurchaseListResponse = {
-  data: Purchase[];
-  meta: PaginationMeta;
-};
-
-export type PurchaseFilters = {
-  page?: number;
-  limit?: number;
-  search?: string;
-  supplier?: string;
-  productId?: number;
-  from?: string;
-  to?: string;
-};
-
-export type NewPurchaseProduct = {
-  name: string;
-  brand?: string;
-  defaultSalePrice: number;
-};
-
-export type PurchaseItemInput = {
-  quantity: number;
-  unitCost: number;
-} & (
-  | { productId: number; newProduct?: never }
-  | { productId?: never; newProduct: NewPurchaseProduct }
-);
-
-export type CreatePurchaseInput = {
-  supplierName: string;
-  purchaseDate: string;
-  notes?: string;
-  deliveryCost?: number;
-  items: PurchaseItemInput[];
-};
-
-export type UpdatePurchaseInput = CreatePurchaseInput & {
-  items: Array<{
-    productId: number;
-    quantity: number;
-    unitCost: number;
-  }>;
-};
-
-export async function getPurchases(
-  filters: PurchaseFilters = {},
-): Promise<PurchaseListResponse> {
-  checkDates(filters);
-  return request<PurchaseListResponse>(
-    `/purchases${queryString({
-      page: filters.page,
-      limit: filters.limit,
-      search: filters.search,
-      supplier: filters.supplier,
-      productId: filters.productId,
-      from: filters.from,
-      to: filters.to,
-    })}`,
-  );
-}
-
-export async function getPurchase(id: number): Promise<Purchase> {
-  return request<Purchase>(`/purchases/${id}`);
-}
-
-export async function createPurchase(
-  input: CreatePurchaseInput,
-  invoice?: File,
-): Promise<Purchase> {
-  const body = new FormData();
-  body.append("data", JSON.stringify(input));
-  if (invoice) {
-    body.append("invoice", invoice);
-  }
-  return request<Purchase>("/purchases", { method: "POST", body });
-}
-
-export async function updatePurchase(
-  id: number,
-  input: UpdatePurchaseInput,
-): Promise<Purchase> {
-  return request<Purchase>(`/purchases/${id}`, {
-    method: "PATCH",
-    body: jsonBody(input),
-  });
-}
-
-export async function deletePurchase(id: number): Promise<void> {
-  await request<{ id: number }>(`/purchases/${id}`, { method: "DELETE" });
 }
 
 export type Ad = {
@@ -805,6 +710,18 @@ export type InventoryMovementListResponse = {
   data: InventoryMovement[];
   meta: PaginationMeta;
 };
+
+export type InventorySummary = {
+  products: number;
+  units: number;
+  lowStock: number;
+  outOfStock: number;
+  stockValue: string;
+};
+
+export function getInventorySummary() {
+  return request<InventorySummary>("/inventory/summary");
+}
 
 export async function getInventory(): Promise<InventoryStockItem[]> {
   return request<InventoryStockItem[]>("/inventory");

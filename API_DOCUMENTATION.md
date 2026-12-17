@@ -25,151 +25,7 @@ Important security note: No authentication guards or authorization decorators we
 
 2. Products
 
-Base path: "/api/products"
-
-GET /products
-
-Get all products, including related images.
-
-Query parameters: None.
-
-Example
-
-GET http://localhost:4000/api/products
-
-Response: Array of product entities, including fields such as:
-
-[
-  {
-    "id": 1,
-    "name": "Example Product",
-    "productNumber": "PRD-1",
-    "brand": "Example Brand",
-    "slug": "example-product",
-    "costPrice": "5.00",
-    "defaultSalePrice": "18.00",
-    "stockQuantity": 20,
-    "isVisible": true,
-    "isAvailable": true,
-    "images": []
-  }
-]
-
-Note: This endpoint returns internal product fields such as "costPrice" and "stockQuantity". Do not treat it as a safe public storefront endpoint.
-
-GET /products/search
-
-Search products by name, brand, or description.
-
-Query parameters
-
-Parameter| Type| Required| Default
-name| string| No| Empty string
-
-Example
-
-GET /api/products/search?name=345
-
-An empty search returns an empty array.
-
-Response: Array of matching product entities with images.
-
-GET /products/:slug
-
-Get a product by its slug.
-
-Path parameter
-
-- "slug": Product slug.
-
-Example
-
-GET /api/products/345-cream
-
-Response: Product entity with related images.
-
-Important: The controller calls "findOneBySlug(slug)" without enabling the "visibleOnly" option. It can therefore return products regardless of storefront visibility, and returns the full entity including internal fields.
-
-PATCH /products/:slug
-
-Update product details and manage product images.
-
-Content-Type: "multipart/form-data"
-
-Form fields
-
-Field| Type| Required
-data| JSON string| Yes
-files| File array| No
-
-The "data" field contains:
-
-{
-  "product": {
-    "name": "Updated Product Name",
-    "brand": "Brand",
-    "defaultSalePrice": 18,
-    "shortDescription": "Short description",
-    "description": "Full description",
-    "benefits": "Benefits",
-    "ingredients": "Ingredients",
-    "howToUse": "How to use",
-    "size": 50,
-    "sizeUnit": "ml",
-    "isVisible": true
-  },
-  "images": {
-    "deleteIds": [4],
-    "updates": [
-      {
-        "id": 2,
-        "type": "main",
-        "sortOrder": 0
-      }
-    ],
-    "additions": [
-      {
-        "fileIndex": 0,
-        "type": "detail",
-        "sortOrder": 1
-      }
-    ]
-  }
-}
-
-Product update fields
-
-Field| Type| Validation
-name| string| Max 150 characters
-brand| string or null| Max 100 characters
-slug| string| Max 180 characters
-defaultSalePrice| number| Minimum 0, max 2 decimals
-shortDescription| string or null| Optional
-description| string or null| Optional
-benefits| string or null| Optional
-ingredients| string or null| Optional
-howToUse| string or null| Optional
-size| number or null| Minimum 0
-sizeUnit| string or null| Max 10 characters
-isVisible| boolean| Optional
-
-Image types
-
-- "main"
-- "detail"
-- "feedback"
-
-Image rules
-
-- Maximum 10 uploaded files.
-- Maximum 5 MB per file.
-- Accepted formats: JPG, PNG, WEBP.
-- "fileIndex" is a zero-based index into the uploaded "files" array.
-- Image IDs must belong to the product being updated.
-
-Example response: Updated product entity with its image records.
-
----
+See [product API](docs/backend-api-reference.md#products) for direct multipart POST and PATCH, the gallery contract, archive semantics and stock rules.
 
 3. Orders
 
@@ -359,178 +215,6 @@ Rules
 - Repeated cancellation of an already cancelled order is handled without repeating the stock restoration.
 
 Response: Updated order.
-
----
-
-4. Purchases
-
-Base path: "/api/purchases"
-
-POST /purchases
-
-Create a purchase, update product costs, and add inventory.
-
-Content-Type: "multipart/form-data"
-
-Form fields
-
-Field| Type| Required
-data| JSON string| Yes
-invoice| Image file| No
-
-Example "data"
-
-{
-  "supplierName": "Korean Supplier",
-  "purchaseDate": "2026-12-09",
-  "notes": "December shipment",
-  "deliveryCost": 10,
-  "items": [
-    {
-      "productId": 1,
-      "quantity": 20,
-      "unitCost": 5
-    },
-    {
-      "newProduct": {
-        "name": "New Serum",
-        "brand": "Example Brand",
-        "defaultSalePrice": 18
-      },
-      "quantity": 10,
-      "unitCost": 6
-    }
-  ]
-}
-
-Each item must contain exactly one of:
-
-- "productId"
-- "newProduct"
-
-Item fields
-
-- "quantity": Positive integer.
-- "unitCost": Number, minimum 0, max 2 decimals.
-
-New product fields
-
-- "name": String, max 150 characters.
-- "brand": Optional string, max 100 characters.
-- "defaultSalePrice": Number, minimum 0, max 2 decimals.
-
-Purchase fields
-
-- "supplierName": String, max 150 characters.
-- "purchaseDate": ISO date.
-- "notes": Optional string.
-- "deliveryCost": Optional number, minimum 0.
-- "items": Required array, minimum one item.
-
-Invoice rules
-
-- Maximum 5 MB.
-- JPG, PNG, WEBP only.
-
-Business rules
-
-- Existing product cost price is updated.
-- New products start with zero stock and hidden visibility.
-- Inventory is increased through inventory movements.
-- Purchase totals are calculated and stored.
-- Invoice is uploaded to Cloudinary when provided.
-
-Response: Created purchase with purchase items and related products.
-
-GET /purchases
-
-List purchases with filters and pagination.
-
-Query parameters
-
-Parameter| Type| Default| Description
-page| integer| 1| Page
-limit| integer| 10| Results per page, max 100
-search| string| —| Purchase number, supplier or product
-from| date string| —| Purchase date start
-to| date string| —| Purchase date end
-supplier| string| —| Supplier name
-productId| integer| —| Product filter
-
-Example
-
-GET /api/purchases?page=1&limit=10&supplier=Korean
-
-Response
-
-{
-  "data": [],
-  "meta": {
-    "total": 10,
-    "page": 1,
-    "limit": 10,
-    "totalPages": 1
-  }
-}
-
-GET /purchases/:id
-
-Get one purchase by ID, including its items and related products.
-
-Example
-
-GET /api/purchases/1
-
-PATCH /purchases/:id
-
-Edit an existing purchase.
-
-Content-Type: "application/json"
-
-Request body: Same purchase data structure as the "data" JSON in POST, but sent directly as JSON.
-
-Important restrictions
-
-- New products cannot be added through purchase editing.
-- Existing product IDs cannot be repeated.
-- The service reverses the old purchase inventory effect and applies the new items.
-- Product cost prices are updated.
-
-Example
-
-{
-  "supplierName": "Updated Supplier",
-  "purchaseDate": "2026-12-09",
-  "notes": "Updated purchase",
-  "deliveryCost": 5,
-  "items": [
-    {
-      "productId": 1,
-      "quantity": 15,
-      "unitCost": 5.5
-    }
-  ]
-}
-
-DELETE /purchases/:id
-
-Delete a purchase.
-
-Example
-
-DELETE /api/purchases/1
-
-Business rules
-
-- Removes purchase items.
-- Reverses the stock added by that purchase.
-- Deletes the purchase record.
-
-Response
-
-{
-  "id": 1
-}
 
 ---
 
@@ -815,21 +499,7 @@ This endpoint returns the ad performance service result with report range metada
 
 8. Inventory
 
-Base path: "/api/inventory"
-
-GET /inventory
-
-Example
-
-GET /api/inventory
-
-Current implementation response
-
-{}
-
-Important: The current controller returns an empty object. Although the project contains an InventoryService, its stock-changing logic is called internally by orders and purchases. There are currently no public inventory adjustment endpoints in this controller.
-
----
+Active stock and alerts use `GET /api/inventory`. Paginated historical movements use `GET /api/inventory/movements?productId=17&page=1&limit=20`, including archived products. The movement type `purchase` remains supported for old records.
 
 9. Root / Health Check
 
@@ -858,13 +528,9 @@ Use this order to avoid breaking inventory or creating inconsistent test data.
 9. "PATCH /orders/:id/deliver" — Test delivery.
 10. "GET /reports" — Verify financial calculations.
 11. "GET /advertising-performance/:adId" — Verify ad-linked calculations.
-12. "POST /purchases" — Test purchase creation only after recording the initial stock.
-13. "GET /purchases" — Verify purchase data.
-14. "PATCH /purchases/:id" — Test purchase editing carefully.
-15. "DELETE /purchases/:id" — Test deletion only with a disposable test purchase.
-16. "PATCH /orders/:id/cancel" — Test cancellation using a separate pending order.
+12. "PATCH /orders/:id/cancel" — Test cancellation using a separate pending order.
 
-Warning: Orders, purchases, delivery, cancellation and Windsor sync mutate data. Use disposable test records and verify stock before and after each operation.
+Warning: Orders, product changes, delivery, cancellation and Windsor sync mutate data. Use disposable test records and verify stock before and after each operation.
 
 ---
 
@@ -872,10 +538,7 @@ Warning: Orders, purchases, delivery, cancellation and Windsor sync mutate data.
 
 These are important when interpreting the API:
 
-1. There is no "POST /products" endpoint, even though a create-product DTO exists.
-2. There is no public storefront products controller route. Storefront helper methods exist in the service but are not exposed by the reviewed controller.
 3. "GET /products" and "GET /products/:slug" return full product entities, including internal cost and stock fields.
-4. The inventory controller currently returns "{}" and has no stock adjustment routes.
 5. Ads list has no pagination or search query parameters.
 6. Advertising Performance's "page" and "limit" paginate linked orders, not the list of ads.
 7. Some Meta advertising metrics are not populated and are returned as null.
@@ -887,9 +550,8 @@ This document describes the current controller and service implementation. It do
 
 12. Frontend Integration Boundaries
 
-- Products can be listed, searched, retrieved by slug, and updated with "PATCH /products/:slug". Product creation and deletion are not exposed by the documented API.
+- Products support direct creation, editing and confirmed archive.
 - Orders can be created, updated, delivered, and cancelled. No order deletion endpoint is documented; cancellation is the supported action for stopping a pending order.
 - Ads are records exposed through "/ads" and advertising-performance routes. Campaign management routes from older frontend versions are not part of this API contract.
-- Purchases support create, list, detail, update, and delete. Invoice upload is supported only during purchase creation.
-- Inventory currently exposes only "GET /inventory", whose response is "{}". No inventory analytics or adjustment API should be inferred from this route.
+- Inventory history includes prior invoices and manual adjustments.
 - Report and advertising-performance responses are described by their concepts, but several nested response field names are not specified here. The frontend must use the backend DTO contract before rendering or calculating those metrics.

@@ -34,7 +34,12 @@ import {
   type OrderFilters,
   type OrderStatus,
 } from "@/lib/api";
-import { formatCurrency, formatDate, formatNumber, formatProfit } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  formatProfit,
+} from "@/lib/format";
 import { savedSummary } from "@/lib/order-draft";
 import { profitClass } from "@/components/StatCard";
 import { toMetric } from "@/lib/metrics";
@@ -117,7 +122,8 @@ function CollectionCard({
               received ? "text-success" : "text-warning",
             )}
           >
-            {amount < 0 ? "−" : ""}{formatCurrency(Math.abs(amount), locale)}
+            {amount < 0 ? "−" : ""}
+            {formatCurrency(Math.abs(amount), locale)}
           </bdi>
         ) : (
           <span className="text-sm text-muted-foreground">
@@ -226,7 +232,7 @@ function OrdersQueue({ view }: { view: string }) {
 
   const ui = useTranslations("catalogUI");
   const columns =
-    "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(4.5rem,0.8fr)_minmax(5.5rem,1fr)_minmax(5.5rem,0.95fr)_3.5rem] lg:max-xl:gap-x-2 lg:max-xl:px-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(5.5rem,0.8fr)_minmax(6.5rem,0.9fr)_minmax(6rem,0.86fr)_5rem]";
+    "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(4.5rem,0.8fr)_minmax(5.5rem,1fr)_minmax(5.5rem,0.95fr)_3.5rem] lg:max-xl:gap-x-1.5 lg:max-xl:text-xs lg:max-xl:px-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(5.5rem,0.8fr)_minmax(6.5rem,0.9fr)_minmax(6rem,0.86fr)_5rem]";
 
   return (
     <div className="mx-auto max-w-400 space-y-3 sm:space-y-4">
@@ -266,7 +272,11 @@ function OrdersQueue({ view }: { view: string }) {
                 key={String(received)}
                 received={received}
                 active={selected}
-                summary={query.data?.collections?.[received ? "collected" : "uncollected"]}
+                summary={
+                  query.data?.collections?.[
+                    received ? "collected" : "uncollected"
+                  ]
+                }
                 loading={query.isPending}
                 onToggle={() => {
                   setStatus("delivered");
@@ -452,6 +462,7 @@ function OrdersQueue({ view }: { view: string }) {
             >
               <span>{ui("order")}</span>
               <span>{ui("customer")}</span>
+              <span>{ui("deliveryAddress")}</span>
               <span>{ui("ad")}</span>
               <span>{t("total")}</span>
               <span>{ti("profitBeforeAdvertising")}</span>
@@ -471,7 +482,8 @@ function OrdersQueue({ view }: { view: string }) {
                   order.status === "cancelled" || !order.items.length
                     ? null
                     : savedSummary(order).profit;
-                const profit = profitCents === null ? undefined : profitCents / 100;
+                const profit =
+                  profitCents === null ? undefined : profitCents / 100;
                 const additional = order.items.length - 1;
                 return (
                   <li
@@ -527,9 +539,20 @@ function OrdersQueue({ view }: { view: string }) {
                         {order.phone}
                       </bdi>
                     </div>
+                    <div className="min-w-0 text-sm max-lg:col-span-full max-lg:row-start-4 lg:max-xl:text-xs">
+                      <span className="me-2 text-xs text-muted-foreground lg:hidden">
+                        {ui("deliveryAddress")}
+                      </span>
+                      <bdi
+                        className="wrap-anywhere lg:line-clamp-3"
+                        title={order.address ?? undefined}
+                      >
+                        {order.address?.trim() || "—"}
+                      </bdi>
+                    </div>
                     <div
                       className={cn(
-                        "min-w-0 text-xs max-lg:col-span-full max-lg:row-start-4 xl:text-sm",
+                        "min-w-0 text-xs max-lg:col-span-full max-lg:row-start-5 xl:text-sm",
                         !ad && "max-lg:hidden",
                       )}
                     >
@@ -564,7 +587,9 @@ function OrdersQueue({ view }: { view: string }) {
                         {formatProfit(profit, locale)}
                       </bdi>
                       {order.status === "pending" && profit !== undefined && (
-                        <span className="text-xs text-muted-foreground">{desk("estimated")}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {desk("estimated")}
+                        </span>
                       )}
                     </div>
                     <div className="flex flex-col items-end gap-1 max-lg:col-start-2 max-lg:row-start-2 lg:items-start">
