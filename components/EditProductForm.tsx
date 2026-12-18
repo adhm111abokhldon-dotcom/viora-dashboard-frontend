@@ -15,7 +15,11 @@ import {
 } from "@/lib/product-gallery";
 import { Package, Save, Tags } from "lucide-react";
 import StorefrontFields from "./StorefrontFields";
-import type { StoreMetadata } from "@/lib/product-storefront";
+import {
+  discountChanges,
+  discountPreview,
+  type StoreMetadata,
+} from "@/lib/product-storefront";
 import type { Product } from "@/lib/api";
 import { createProduct, updateProduct } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
@@ -43,6 +47,11 @@ export default function EditProductForm({ product }: { product?: Product }) {
   const [defaultSalePrice, setDefaultSalePrice] = useState(
     String(product?.defaultSalePrice ?? ""),
   );
+  const [discount, setDiscount] = useState(
+    String(product?.discountPercentage ?? ""),
+  );
+  const preview = discountPreview(defaultSalePrice, discount);
+  const money = (value: number) => "$" + (value / 100).toFixed(2);
   const [size, setSize] = useState(
     product?.size === null || product?.size === undefined
       ? ""
@@ -55,6 +64,7 @@ export default function EditProductForm({ product }: { product?: Product }) {
     mutationFn: () => {
       const fields = {
         ...storeChanges,
+        ...discountChanges(product, discount),
         name: name.trim(),
         costPrice: Number(costPrice),
         defaultSalePrice: Number(defaultSalePrice),
@@ -94,7 +104,7 @@ export default function EditProductForm({ product }: { product?: Product }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!mutation.isPending && name.trim()) mutation.mutate();
+    if (preview && !mutation.isPending && name.trim()) mutation.mutate();
   }
 
   const busy = mutation.isPending;
@@ -233,6 +243,36 @@ export default function EditProductForm({ product }: { product?: Product }) {
                 onChange={(event) => setDefaultSalePrice(event.target.value)}
                 disabled={busy}
               />
+              <FormInput
+                label={t("discount")}
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value={discount}
+                disabled={busy}
+                onChange={(e) => setDiscount(e.target.value)}
+              />
+              <div aria-live="polite" className="self-center text-sm">
+                {!preview ? (
+                  t("invalidDiscount")
+                ) : preview.percent && defaultSalePrice ? (
+                  <>
+                    <p>
+                      {t("storePrice")}{" "}
+                      <bdi>
+                        {money(preview.regular)} − {preview.percent}% →{" "}
+                        <strong>{money(preview.final)}</strong>
+                      </bdi>
+                    </p>
+                    <p>
+                      {t("savings")} <bdi>{money(preview.saved)}</bdi>
+                    </p>
+                  </>
+                ) : (
+                  t("noDiscount")
+                )}
+              </div>
               <FormInput
                 label={t("availableQuantity")}
                 fieldClass="max-sm:col-span-full"

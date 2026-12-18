@@ -5,6 +5,8 @@ import {
   categories,
   concerns,
   contentFields,
+  editableConcerns,
+  storeLabel,
   type StoreMetadata,
 } from "@/lib/product-storefront";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -29,7 +31,9 @@ export default function StorefrontFields({ value, onChange, disabled }: Props) {
   const editor = useTranslations("productEditor");
   const locale = useLocale();
   const [lang, setLang] = useState<"Ar" | "En">(locale === "ar" ? "Ar" : "En");
-  const selected = value.skinConcerns ?? [];
+  const selected = editableConcerns(value.skinConcerns);
+  const legacy = value.skinConcerns?.filter((c) => !concerns.includes(c)) ?? [];
+  const categoryLabel = value.category ? storeLabel(t, value.category) : t("none");
   return (
     <div className="space-y-4">
       <Card>
@@ -60,13 +64,18 @@ export default function StorefrontFields({ value, onChange, disabled }: Props) {
                     className="w-full data-[size=default]:h-10"
                     aria-label={t("category")}
                   >
-                    <SelectValue>{t(value.category ?? "none")}</SelectValue>
+                    <SelectValue>{categoryLabel}</SelectValue>
                   </SelectTrigger>
                   <SelectContent
                     align="start"
                     alignItemWithTrigger={false}
                     dir={locale === "ar" ? "rtl" : "ltr"}
                   >
+                    {value.category && !categories.includes(value.category) && (
+                      <SelectItem disabled value={value.category}>
+                        {categoryLabel}
+                      </SelectItem>
+                    )}
                     <SelectItem value="none">{t("none")}</SelectItem>
                     {categories.map((k) => (
                       <SelectItem key={k} value={k}>
@@ -76,9 +85,7 @@ export default function StorefrontFields({ value, onChange, disabled }: Props) {
                   </SelectContent>
                 </Select>
               ) : (
-                <span className="text-muted-foreground">
-                  {t(value.category ?? "none")}
-                </span>
+                <span className="text-muted-foreground">{categoryLabel}</span>
               )}
             </label>
             <label className="grid gap-2 text-sm font-medium">
@@ -107,6 +114,20 @@ export default function StorefrontFields({ value, onChange, disabled }: Props) {
               <legend className="mb-2 text-sm font-medium">
                 {t("concerns")}
               </legend>
+              {!!legacy.length && (
+                <p className="mb-2 text-sm text-muted-foreground">
+                  {onChange && t("legacyNotice")} <bdi>{legacy.map((k) => storeLabel(t, k)).join(", ")}</bdi>
+                  {onChange && (
+                    <button
+                      className="ms-2 underline"
+                      type="button"
+                      onClick={() => onChange({ skinConcerns: selected })}
+                    >
+                      {t("removeLegacy")}
+                    </button>
+                  )}
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 {(onChange ? concerns : selected).map((k) => (
                   <label
@@ -130,7 +151,7 @@ export default function StorefrontFields({ value, onChange, disabled }: Props) {
                     {t(k)}
                   </label>
                 ))}
-                {!onChange && !selected.length && "—"}
+                {!onChange && !legacy.length && !selected.length && "—"}
               </div>
             </fieldset>
             {(["isFeatured", "isBestSeller"] as const).map((k) => (

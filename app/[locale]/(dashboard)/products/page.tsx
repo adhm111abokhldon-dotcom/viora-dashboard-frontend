@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { storeLabel } from "@/lib/product-storefront";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -278,7 +279,7 @@ export default function ProductsPage() {
                             <span className="truncate">{product.brand}</span>
                           )}
                           {product.category && (
-                            <span>{meta(product.category)}</span>
+                            <bdi>{storeLabel(meta, product.category)}</bdi>
                           )}
                           {product.isFeatured && (
                             <span className="text-primary">
